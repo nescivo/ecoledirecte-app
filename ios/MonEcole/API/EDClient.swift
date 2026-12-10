@@ -155,7 +155,7 @@ final class EDClient: SchoolService {
             return (data, resp as? HTTPURLResponse)
         } catch {
             if Task.isCancelled { throw CancellationError() }
-            throw EDError(code: 0, message: "Connexion impossible. Vérifie ton accès à Internet.")
+            throw EDError(code: 0, message: "Connexion impossible. Vérifiez l'accès à Internet.")
         }
     }
 
@@ -231,7 +231,7 @@ final class EDClient: SchoolService {
                 forgetSession()
                 let expired = onExpired
                 Task { @MainActor in expired?() }
-                throw EDError(code: code, message: "Session expirée, reconnecte-toi.")
+                throw EDError(code: code, message: "Session expirée. Veuillez vous reconnecter.")
             }
             let msg = j["message"].str
             throw EDError(code: code, message: msg.isEmpty ? "Erreur EcoleDirecte \(code)" : msg)

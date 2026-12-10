@@ -101,7 +101,7 @@ export function useDevoirs(client: EDClient, eleveId: number) {
           // EcoleDirecte refuse l'action pour ce compte : suivi sur l'appareil.
           setLocalOnly(client);
           writeLocal(eleveId, d.idDevoir, fait);
-          toast({ text: 'EcoleDirecte ne permet pas de cocher depuis ce compte : tes coches sont gardées sur cet appareil.', tone: 'ok', action: undo });
+          toast({ text: 'EcoleDirecte ne permet pas de cocher depuis ce compte : le suivi est enregistré sur cet appareil.', tone: 'ok', action: undo });
         }
       } finally {
         setPending((p) => {
@@ -119,6 +119,19 @@ export function useDevoirs(client: EDClient, eleveId: number) {
 }
 
 /** Couleur d'identité d'un enfant (selon son rang dans le compte). */
+/** Vrai si la media query correspond (suit les changements de taille d'écran). */
+export function useMedia(query: string) {
+  const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const update = () => setMatch(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [query]);
+  return match;
+}
+
 export function kidColor(client: EDClient, eleveId?: number) {
   const i = client.students().findIndex((s) => s.id === eleveId);
   return i >= 0 ? KID_COLORS[i % KID_COLORS.length] : undefined;

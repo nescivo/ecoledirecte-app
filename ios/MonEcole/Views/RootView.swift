@@ -129,11 +129,11 @@ struct ToastView: View {
                     .font(.subheadline.weight(.bold))
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.vertical, Metrics.inner)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .shadow(color: .black.opacity(0.15), radius: 16, y: 6)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Metrics.gutter)
             .padding(.bottom, 60)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .id(t.id)

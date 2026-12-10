@@ -166,9 +166,9 @@ struct Card<Content: View>: View {
             }
             content
         }
-        .padding(16)
+        .padding(Metrics.pad)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
     }
 }
 
@@ -324,4 +324,18 @@ func highlighted(_ text: String, terms: [String]) -> AttributedString {
         }
     }
     return a
+}
+
+/// Espacements communs à toute l'application (mêmes valeurs que le site sur mobile).
+enum Metrics {
+    /// Marge de page (gauche / droite).
+    static let gutter: CGFloat = 16
+    /// Espace entre deux blocs.
+    static let gap: CGFloat = 16
+    /// Marge intérieure d'une carte.
+    static let pad: CGFloat = 16
+    /// Marge intérieure d'un élément dans une carte.
+    static let inner: CGFloat = 12
+    static let radius: CGFloat = 20
+    static let innerRadius: CGFloat = 14
 }

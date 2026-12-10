@@ -56,7 +56,7 @@ private struct DevoirsList: View {
                     HStack(alignment: .center, spacing: 14) {
                         Text("\(left)").font(.system(size: 44, weight: .bold, design: .rounded)).foregroundStyle(Color.accentColor).monospacedDigit()
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(left == 0 ? "Tout est fait 🎉" : "devoir\(left > 1 ? "s" : "") à faire").font(.headline)
+                            Text(left == 0 ? "Tous les devoirs sont faits" : "devoir\(left > 1 ? "s" : "") à faire").font(.headline)
                             Text("\(done) terminé\(done > 1 ? "s" : "") · \(tests) contrôle\(tests > 1 ? "s" : "") à venir").font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
@@ -76,9 +76,9 @@ private struct DevoirsList: View {
 
             if !list.contains(where: visible) {
                 ContentUnavailableView(
-                    filter == .tests ? "Aucun contrôle prévu" : list.isEmpty ? "Aucun devoir à venir" : "Tout est fait 🎉",
+                    filter == .tests ? "Aucun contrôle prévu" : list.isEmpty ? "Aucun devoir à venir" : "Tous les devoirs sont faits",
                     systemImage: filter == .tests ? "checkmark.seal" : "checkmark.circle",
-                    description: Text(filter == .todo && !list.isEmpty ? "Choisis « Tout » pour revoir les devoirs terminés." : "")
+                    description: Text(filter == .todo && !list.isEmpty ? "Le filtre « Tout » affiche les devoirs terminés." : "")
                 )
                 .listRowBackground(Color.clear)
             }

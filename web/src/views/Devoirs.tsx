@@ -57,7 +57,7 @@ export default function DevoirsView({ client, eleve }: { client: EDClient; eleve
       </div>
     );
   if (error) return <ErrorBox message={error} />;
-  if (!dates.length) return <Empty icon="book" title="Aucun devoir à venir" text="Rien dans le cahier de textes pour le moment 🙌" />;
+  if (!dates.length) return <Empty icon="book" title="Aucun devoir à venir" text="Le cahier de textes est vide pour le moment." />;
 
   const allItems = dates.flatMap((d) => data![d]);
   const todo = allItems.filter((x) => !x.effectue).length;
@@ -70,7 +70,7 @@ export default function DevoirsView({ client, eleve }: { client: EDClient; eleve
         <div className="hw-summary-main">
           <span className="fact-num big">{todo}</span>
           <span>
-            <strong>{todo ? `devoir${todo > 1 ? 's' : ''} à faire` : 'Tout est fait !'}</strong>
+            <strong>{todo ? `devoir${todo > 1 ? 's' : ''} à faire` : 'Tous les devoirs sont faits'}</strong>
             <span className="muted small">
               {allItems.length - todo} terminé{allItems.length - todo > 1 ? 's' : ''} · {tests} contrôle{tests > 1 ? 's' : ''} à venir
             </span>
@@ -97,7 +97,7 @@ export default function DevoirsView({ client, eleve }: { client: EDClient; eleve
       </div>
 
       {dates.every((date) => !data![date].some((d) => (filter === 'all' ? true : filter === 'tests' ? d.interrogation : !d.effectue || touched.has(d.idDevoir)))) && (
-        <Empty icon="check" title={filter === 'tests' ? 'Aucun contrôle prévu' : 'Tout est fait 🎉'} text={filter === 'todo' ? 'Affiche « Tout » pour revoir les devoirs terminés.' : undefined} />
+        <Empty icon="check" title={filter === 'tests' ? 'Aucun contrôle prévu' : 'Tous les devoirs sont faits'} text={filter === 'todo' ? 'Le filtre « Tout » affiche les devoirs terminés.' : undefined} />
       )}
 
       {dates.map((date) => {

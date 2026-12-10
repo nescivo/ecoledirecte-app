@@ -229,7 +229,7 @@ export class EDClient {
     if (json.code !== 200) {
       const msg =
         json.code === 520 || json.code === 525
-          ? 'Session expirée, reconnecte-toi.'
+          ? 'Session expirée. Veuillez vous reconnecter.'
           : json.message || `Erreur EcoleDirecte ${json.code}`;
       if (json.code === 520 || json.code === 525) {
         EDClient.forget();

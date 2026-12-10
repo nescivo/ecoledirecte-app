@@ -247,7 +247,7 @@ struct MessageDetailView: View {
             try await model.api().message(m)
         } content: { d in
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Metrics.gap) {
                     Text(d.resume.subject.isEmpty ? "(sans objet)" : d.resume.subject)
                         .font(.title2.bold())
                         .fixedSize(horizontal: false, vertical: true)
@@ -276,8 +276,10 @@ struct MessageDetailView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.vertical, Metrics.gap)
+                .frame(maxWidth: 820, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
             .onAppear(perform: onRead)
         }

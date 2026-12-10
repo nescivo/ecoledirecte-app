@@ -48,7 +48,7 @@ struct LoginView: View {
                         .submitLabel(.go)
                         .onSubmit { Task { await login() } }
                 } footer: {
-                    Text("Ton mot de passe n'est jamais enregistré par l'app. Seule la session est gardée dans le trousseau de l'iPhone.")
+                    Text("Le mot de passe n'est jamais enregistré par l'application. Seule la session est conservée dans le trousseau de l'iPhone.")
                 }
 
                 if let error {
@@ -73,7 +73,7 @@ struct LoginView: View {
                         Label("Essayer avec un compte démo", systemImage: "sparkles")
                     }
                 } footer: {
-                    Text("Données fictives : un parent et deux enfants, pour découvrir l'app.")
+                    Text("Données fictives : un parent et deux enfants, pour découvrir l'application.")
                 }
             }
             .sheet(item: Binding(get: { qcm.map { QCMBox(qcm: $0) } }, set: { if $0 == nil { qcm = nil } })) { box in
@@ -142,7 +142,7 @@ struct QCMSheet: View {
                 } header: {
                     Text(qcm.question).font(.headline).foregroundStyle(.primary).textCase(nil)
                 } footer: {
-                    Text("EcoleDirecte vérifie qu'il s'agit bien de toi, car c'est une première connexion depuis cet appareil.")
+                    Text("EcoleDirecte demande une vérification d'identité lors d'une première connexion depuis cet appareil.")
                 }
             }
             .navigationTitle("Question de sécurité")

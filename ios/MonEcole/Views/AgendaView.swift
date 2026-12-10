@@ -103,7 +103,7 @@ private struct WeekContent: View {
                         .foregroundStyle(on ? .white : isToday ? Color.accentColor : .primary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(on ? Color.accentColor : Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(on ? Color.accentColor : Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: Metrics.innerRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(ED.format(d, "EEEEdMMMM"))
@@ -140,7 +140,7 @@ private struct DayTimeline: View {
     var body: some View {
         if courses.isEmpty {
             ScrollView {
-                ContentUnavailableView("Aucun cours ce jour-là", systemImage: "sun.max", description: Text("Profites-en pour souffler 😌"))
+                ContentUnavailableView("Aucun cours ce jour-là", systemImage: "sun.max", description: Text("Aucun cours n’est prévu ce jour-là."))
                     .padding(.top, 40)
             }
         } else {
@@ -160,7 +160,7 @@ private struct DayTimeline: View {
                         }
                         CourseRow(c: c, now: ctx.date)
                             .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            .listRowInsets(EdgeInsets(top: 4, leading: Metrics.gutter, bottom: 4, trailing: Metrics.gutter))
                             .listRowBackground(Color.clear)
                     }
                 }
@@ -211,12 +211,12 @@ private struct CourseRow: View {
                         ProgressView(value: now.timeIntervalSince(c.start), total: c.end.timeIntervalSince(c.start)).tint(.green)
                     }
                 }
-                .padding(12)
+                .padding(Metrics.inner)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Color.subject(c.color).opacity(0.1))
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(live ? Color.green : .clear, lineWidth: 2))
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.innerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Metrics.innerRadius, style: .continuous).stroke(live ? Color.green : .clear, lineWidth: 2))
             .opacity(past || c.annule ? 0.55 : 1)
         }
         .accessibilityElement(children: .combine)

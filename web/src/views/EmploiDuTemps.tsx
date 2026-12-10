@@ -220,7 +220,7 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
 // ---------- Vue jour (mobile) ----------
 
 function DayTimeline({ courses, now }: { courses: Cours[]; now: Date }) {
-  if (!courses.length) return <Empty icon="calendar" title="Aucun cours ce jour-là" text="Profites-en pour souffler 😌" />;
+  if (!courses.length) return <Empty icon="calendar" title="Aucun cours ce jour-là" text="Aucun cours n’est prévu ce jour-là." />;
   return (
     <ol className="timeline">
       {courses.map((c, i) => {
@@ -292,7 +292,7 @@ function CourseCard({ c, live, now, compact }: { c: Cours; live?: boolean; now: 
 
 function WeekGrid({ days, parJour, now }: { days: Date[]; parJour: Map<string, Cours[]>; now: Date }) {
   const all = [...parJour.values()].flat();
-  if (!all.length) return <Empty icon="calendar" title="Aucun cours cette semaine" text="Vacances ? 🏖️" />;
+  if (!all.length) return <Empty icon="calendar" title="Aucun cours cette semaine" text="Période de vacances ou emploi du temps non publié." />;
   const startH = Math.min(8, ...all.map((c) => Math.floor(minutes(c.start_date) / 60)));
   const endH = Math.max(17, ...all.map((c) => Math.ceil(minutes(c.end_date) / 60)));
   const hours = Array.from({ length: endH - startH + 1 }, (_, i) => startH + i);

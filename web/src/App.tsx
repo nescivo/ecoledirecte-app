@@ -127,13 +127,13 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
           <span className="brand-mark">
             <Icon name="sparkle" size={22} />
           </span>
-          <span>Mon École</span>
+          <span className="side-label">Mon École</span>
         </div>
 
         {!qcm ? (
           <>
-            <h1>Bon retour 👋</h1>
-            <p className="muted">Connecte-toi avec ton compte EcoleDirecte, élève ou parent.</p>
+            <h1>Connexion</h1>
+            <p className="muted">Identifiants EcoleDirecte, compte élève ou parent.</p>
             <form onSubmit={submit} className="form">
               <label className="field">
                 <span>Identifiant</span>
@@ -175,8 +175,8 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
             <div className="step">
               <Icon name="shield" size={18} /> Vérification · étape 2/2
             </div>
-            <h1>Une petite question</h1>
-            <p className="muted">EcoleDirecte vérifie que c'est bien toi.</p>
+            <h1>Question de sécurité</h1>
+            <p className="muted">EcoleDirecte demande une vérification d'identité lors d'une première connexion depuis cet appareil.</p>
             <p className="qcm-question">{qcm.question}</p>
             <div className="qcm-grid">
               {qcm.propositions.map((p) => (
@@ -201,7 +201,7 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
           </div>
         )}
         <p className="fineprint">
-          <Icon name="lock" size={14} /> Application non officielle. Tes identifiants vont directement à EcoleDirecte et ne
+          <Icon name="lock" size={14} /> Application non officielle. Les identifiants sont transmis directement à EcoleDirecte et ne
           sont jamais enregistrés.
         </p>
       </main>
@@ -230,7 +230,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
 
   // Session expirée côté EcoleDirecte : retour à l'écran de connexion avec un message.
   useEffect(() => {
-    client.onExpired = () => onLogout('Ta session EcoleDirecte a expiré, reconnecte-toi.');
+    client.onExpired = () => onLogout('La session EcoleDirecte a expiré. Veuillez vous reconnecter.');
     return () => {
       client.onExpired = undefined;
     };
@@ -259,42 +259,42 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
   );
 
   return (
-    <div className="shell">
+    <div className={`shell ${tab === 'messages' ? 'mail-mode' : ''}`}>
       {/* Barre latérale (ordinateur) */}
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">
             <Icon name="sparkle" size={20} />
           </span>
-          <span>Mon École</span>
+          <span className="side-label">Mon École</span>
         </div>
         <nav className="side-nav" aria-label="Navigation principale">
           {TABS.map((t) => (
-            <button key={t.id} className={`side-item ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
+            <button key={t.id} className={`side-item ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined} title={t.label}>
               <Icon name={t.icon} />
-              {t.label}
+              <span className="side-label">{t.label}</span>
             </button>
           ))}
         </nav>
         <div className="side-footer">
           <div className="account">
             <Avatar name={`${a.prenom} ${a.nom}`} size={36} />
-            <div>
+            <div className="side-label">
               <strong>
                 {a.prenom} {a.nom}
               </strong>
               <div className="muted small">{client.isParent ? 'Compte parent' : 'Compte élève'}</div>
             </div>
           </div>
-          <button className="side-item" onClick={() => onLogout()}>
+          <button className="side-item" onClick={() => onLogout()} title="Déconnexion">
             <Icon name="logout" />
-            Déconnexion
+            <span className="side-label">Déconnexion</span>
           </button>
         </div>
       </aside>
 
-      <div className="main-col">
-        <header className="topbar glass">
+      <div className={`main-col ${tab === 'messages' ? 'full' : ''}`}>
+        <header className={`topbar glass ${tab === 'messages' ? 'has-search' : ''}`}>
           <div className="topbar-title">
             <h1>
               {current.label}
@@ -320,6 +320,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
               ))}
             </div>
           )}
+          {tab === 'messages' && <div id="topbar-search" className="topbar-search" />}
           <div className="topbar-actions">
             <button className="icon-btn" onClick={refresh} aria-label="Actualiser" title="Actualiser">
               <Icon name="refresh" />
@@ -330,7 +331,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
           </div>
         </header>
 
-        <main className="content" key={`${tab}-${student?.id}-${refreshKey}`}>
+        <main className={`content ${tab === 'messages' ? 'content-mail' : ''}`} key={`${tab}-${student?.id}-${refreshKey}`}>
           {content}
         </main>
       </div>

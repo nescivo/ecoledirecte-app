@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { EDClient, MessageDetail, MessageResume } from '../api/ed';
-import { boxInfo } from '../hooks';
+import { createPortal } from 'react-dom';
+import { boxInfo, useMedia } from '../hooks';
 import { SafeHtml, useLoad } from '../util';
 import { Avatar, Empty, ErrorBox, Icon, Skeleton, isoDay, parseDate } from '../ui';
 
@@ -11,6 +12,9 @@ function when(s: string) {
   const d = parseDate(s);
   const days = (Date.now() - +parseDate(s.slice(0, 10))) / 86_400_000;
   if (isoDay(d) === isoDay(new Date())) return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  if (isoDay(d) === isoDay(y)) return 'Hier';
   if (days < 7) return d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 }
@@ -89,6 +93,10 @@ export default function MessagesView({ client }: { client: EDClient }) {
   const listRef = useRef<HTMLDivElement>(null);
   const readerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  // Sur grand écran, la recherche monte dans la barre du haut, large, comme dans Outlook.
+  const wide = useMedia('(min-width: 960px)');
+  const [searchSlot, setSearchSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSearchSlot(document.getElementById('topbar-search')), []);
   const [bodies, setBodies] = useState<Map<string, string>>(() => new Map());
   const [indexing, setIndexing] = useState(false);
   const [wantIndex, setWantIndex] = useState(false);
@@ -215,6 +223,32 @@ export default function MessagesView({ client }: { client: EDClient }) {
     }
   };
 
+  const searchBox = (
+    <label className={`search ${searching ? 'active' : ''}`}>
+      <Icon name="search" size={18} />
+      <input
+        ref={searchRef}
+        type="text"
+        inputMode="search"
+        enterKeyHint="search"
+        placeholder="Rechercher un message, un expéditeur, un mot…"
+        value={query}
+        onFocus={() => setWantIndex(true)}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setWantIndex(true);
+        }}
+        onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+        aria-label="Rechercher dans les messages"
+      />
+      {query && (
+        <button className="search-clear" onClick={() => setQuery('')} aria-label="Effacer la recherche" title="Effacer (Échap)">
+          ✕
+        </button>
+      )}
+    </label>
+  );
+
   return (
     <div className={`mail ${openKey ? 'has-open' : ''} ${multi ? 'with-folders' : ''}`}>
       {multi && (
@@ -256,29 +290,7 @@ export default function MessagesView({ client }: { client: EDClient }) {
           </label>
         )}
 
-        <label className={`search ${searching ? 'active' : ''}`}>
-          <Icon name="search" size={18} />
-          <input
-            ref={searchRef}
-            type="text"
-            inputMode="search"
-            enterKeyHint="search"
-            placeholder={multi ? 'Rechercher dans tous les messages' : 'Rechercher'}
-            value={query}
-            onFocus={() => setWantIndex(true)}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setWantIndex(true);
-            }}
-            onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
-            aria-label="Rechercher dans les messages"
-          />
-          {query && (
-            <button className="search-clear" onClick={() => setQuery('')} aria-label="Effacer la recherche" title="Effacer (Échap)">
-              ✕
-            </button>
-          )}
-        </label>
+        {wide && searchSlot ? createPortal(searchBox, searchSlot) : searchBox}
 
         {searching ? (
           <div className="search-status">
@@ -310,7 +322,7 @@ export default function MessagesView({ client }: { client: EDClient }) {
           <Empty
             icon={searching ? 'search' : 'mail'}
             title={searching ? (indexing ? 'Recherche en cours…' : 'Aucun résultat') : onlyUnread ? 'Tout est lu' : 'Aucun message'}
-            text={searching && !indexing ? 'Essaie avec un autre mot. Les messages non lus sont cherchés par objet et expéditeur.' : undefined}
+            text={searching && !indexing ? 'Essayez un autre mot. Les messages non lus sont recherchés par objet et expéditeur uniquement.' : undefined}
           />
         ) : (
           <div className="card mail-items">
@@ -362,7 +374,7 @@ export default function MessagesView({ client }: { client: EDClient }) {
 
       <div className="mail-reader card" ref={readerRef}>
         {!openKey ? (
-          <Empty icon="mail" title="Aucun message sélectionné" text="Choisis un message dans la liste pour le lire." />
+          <Empty icon="mail" title="Aucun message sélectionné" text="Sélectionnez un message dans la liste pour l’afficher." />
         ) : (
           <>
             <button className="btn btn-ghost btn-sm only-mobile back" onClick={() => setOpenKey(undefined)}>

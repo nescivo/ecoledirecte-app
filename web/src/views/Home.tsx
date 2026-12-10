@@ -17,7 +17,7 @@ function useNow(ms = 30_000) {
 
 function greeting(d: Date) {
   const h = d.getHours();
-  return h < 5 ? 'Bonne nuit' : h < 12 ? 'Bonjour' : h < 18 ? 'Bon après-midi' : 'Bonsoir';
+  return h >= 18 || h < 5 ? 'Bonsoir' : 'Bonjour';
 }
 
 function minutesLabel(min: number) {
@@ -111,7 +111,7 @@ function Today({ data, loading, error, now, onOpen }: TileProps<Cours[]> & { now
       {loading || error ? (
         <TileState loading={loading} error={error} />
       ) : !c ? (
-        <span className="tile-big">Pas de cours prévu cette semaine 🎉</span>
+        <span className="tile-big">Aucun cours prévu cette semaine</span>
       ) : (
         <div className="today-tile">
           <div className="next" style={{ ['--subject' as string]: c.color || 'var(--accent)' }}>
@@ -249,7 +249,7 @@ function Homework({ hw, onOpen }: { hw: ReturnType<typeof useDevoirs>; onOpen: (
       {hw.loading || hw.error ? (
         <TileState loading={hw.loading} error={hw.error} />
       ) : !first ? (
-        <span className="tile-big">Rien à faire 🙌</span>
+        <span className="tile-big">Aucun devoir à faire</span>
       ) : (
         <>
           <span className="tile-sub">

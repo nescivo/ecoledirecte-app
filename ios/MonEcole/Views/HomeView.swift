@@ -6,15 +6,15 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             if let s = model.student {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Metrics.gap) {
                     header(s)
                     NowCard(student: s)
                     GradesCard(student: s)
                     HomeworkCard(student: s)
                     InboxCard()
                 }
-                .padding(.horizontal)
-                .padding(.bottom, 24)
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.bottom, Metrics.gap * 1.5)
             } else {
                 ContentUnavailableView("Aucun élève", systemImage: "person.crop.circle.badge.questionmark", description: Text("Ce compte n'est rattaché à aucun élève."))
             }
@@ -62,7 +62,7 @@ private struct NowCard: View {
         let live = active.first { $0.start <= now && $0.end > now }
         let next = active.first { $0.start > now }
         if courses.isEmpty {
-            Text("Pas de cours aujourd'hui 🎈").font(.headline)
+            Text("Aucun cours aujourd'hui").font(.headline)
         } else if let focus = live ?? next {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 12) {
@@ -97,9 +97,9 @@ private struct NowCard: View {
                             }
                         }
                     }
-                    .padding(12)
+                    .padding(Metrics.inner)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: Metrics.innerRadius, style: .continuous))
                 }
             }
         } else {
@@ -179,7 +179,7 @@ private struct HomeworkCard: View {
                         }
                     }
                 } else {
-                    Text("Rien à faire pour le moment 🎉").font(.headline)
+                    Text("Aucun devoir à faire pour le moment").font(.headline)
                 }
             }
         }

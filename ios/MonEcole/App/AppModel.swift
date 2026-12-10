@@ -49,7 +49,7 @@ final class AppModel {
     var isDemo: Bool { service?.isDemo ?? false }
 
     func attach(_ s: any SchoolService) {
-        s.onExpired = { [weak self] in self?.logout(message: "Ta session EcoleDirecte a expiré, reconnecte-toi.") }
+        s.onExpired = { [weak self] in self?.logout(message: "La session EcoleDirecte a expiré. Veuillez vous reconnecter.") }
         service = s
         notice = nil
         homeworkOverrides = [:]

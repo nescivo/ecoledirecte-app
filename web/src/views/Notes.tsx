@@ -100,7 +100,7 @@ export default function NotesView({ client, eleve }: { client: EDClient; eleve: 
         </div>
         <div className="avg-facts">
           <h2>Moyenne générale</h2>
-          <p className="muted small">{isNaN(officialGen) ? 'Calculée à partir de tes notes' : 'Moyenne officielle de la période'}</p>
+          <p className="muted small">{isNaN(officialGen) ? 'Calculée à partir des notes' : 'Moyenne officielle de la période'}</p>
           <div className="facts">
             <div>
               <span className="fact-num">{notes.length}</span>
