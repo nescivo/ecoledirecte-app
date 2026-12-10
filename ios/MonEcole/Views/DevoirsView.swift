@@ -1,17 +1,37 @@
 import SwiftUI
 
+private enum DevoirsMode: Hashable { case travail, seances }
+
 struct DevoirsView: View {
     @Environment(AppModel.self) private var model
+    @State private var mode: DevoirsMode = .travail
 
     var body: some View {
         Group {
             if let s = model.student {
-                Loader(id: [s.id.description, model.refreshID.uuidString]) {
-                    try await model.api().devoirs(eleveId: s.id)
-                } content: { all in
-                    DevoirsList(all: all, eleveId: s.id)
+                switch mode {
+                case .travail:
+                    Loader(id: [s.id.description, model.refreshID.uuidString]) {
+                        try await model.api().devoirs(eleveId: s.id)
+                    } content: { all in
+                        DevoirsList(all: all, eleveId: s.id)
+                    }
+                case .seances:
+                    SeancesView(eleveId: s.id)
                 }
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground))
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Picker("Affichage", selection: $mode) {
+                Text("Travail à faire").tag(DevoirsMode.travail)
+                Text("Contenu des séances").tag(DevoirsMode.seances)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.vertical, 8)
+            .background(.bar)
         }
         .navigationTitle("Devoirs")
         .schoolToolbar()
@@ -136,6 +156,9 @@ private struct DevoirsList: View {
                 } else {
                     Text("Chargement de la consigne…").font(.subheadline).redacted(reason: .placeholder)
                 }
+                if let files = detail?.files, !files.isEmpty {
+                    ForEach(files) { f in FileRow(file: f, compact: true) }
+                }
                 Text(given(d, detail)).font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -167,5 +190,91 @@ private struct DevoirsList: View {
             guard let list = try? await api.devoirsDuJour(eleveId: eleveId, date: date) else { continue }
             for x in list { details[x.id] = x }
         }
+    }
+}
+
+// MARK: - Contenu des séances
+
+/// Ce qui a été vu en classe, semaine par semaine (du lundi au vendredi).
+private struct SeancesView: View {
+    @Environment(AppModel.self) private var model
+    let eleveId: Int
+    @State private var monday = ED.monday(of: .now)
+
+    private var days: [String] { (0 ..< 5).map { ED.iso(ED.addDays(monday, $0)) } }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.gap) {
+                weekBar
+                Loader(id: [String(eleveId), ED.iso(monday), model.refreshID.uuidString]) {
+                    try await model.api().seances(eleveId: eleveId, days: days)
+                } content: { byDay in
+                    let filled = days.filter { !(byDay[$0] ?? []).isEmpty }
+                    if filled.isEmpty {
+                        Card {
+                            ContentUnavailableView("Aucun contenu de séance", systemImage: "book", description: Text("Rien n'a été renseigné pour cette semaine."))
+                        }
+                    } else {
+                        ForEach(filled, id: \.self) { day in
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(ED.relativeDay(ED.day(day) ?? .now)).font(.headline)
+                                ForEach(byDay[day] ?? []) { seance in SeanceCard(seance: seance) }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.vertical, Metrics.gap)
+        }
+        .refreshable { model.refresh() }
+    }
+
+    private var weekBar: some View {
+        let friday = ED.addDays(monday, 4)
+        let isCurrent = monday == ED.monday(of: .now)
+        return HStack(spacing: 8) {
+            Button { withAnimation(.snappy) { monday = ED.addDays(monday, -7) } } label: {
+                Image(systemName: "chevron.left").frame(width: 36, height: 36)
+            }
+            .accessibilityLabel("Semaine précédente")
+            VStack(spacing: 1) {
+                Text("Semaine \(ED.weekNumber(monday))").font(.subheadline.weight(.semibold))
+                Text("du \(ED.format(monday, "dMMM")) au \(ED.format(friday, "dMMM"))").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            if !isCurrent {
+                Button("Aujourd'hui") { withAnimation(.snappy) { monday = ED.monday(of: .now) } }
+                    .font(.caption.weight(.semibold))
+            }
+            Button { withAnimation(.snappy) { monday = ED.addDays(monday, 7) } } label: {
+                Image(systemName: "chevron.right").frame(width: 36, height: 36)
+            }
+            .accessibilityLabel("Semaine suivante")
+        }
+        .padding(6)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: Metrics.innerRadius, style: .continuous))
+    }
+}
+
+private struct SeanceCard: View {
+    let seance: Seance
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(seance.matiere).font(.subheadline.weight(.semibold))
+                Spacer(minLength: 8)
+                if let p = seance.prof, !p.isEmpty { Text(p).font(.caption).foregroundStyle(.secondary) }
+            }
+            if !seance.html.isEmpty { HTMLText(html: seance.html).font(.subheadline) }
+            if !seance.files.isEmpty {
+                ForEach(seance.files) { f in FileRow(file: f, compact: true) }
+            }
+        }
+        .padding(Metrics.pad)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
     }
 }

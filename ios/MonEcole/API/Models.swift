@@ -16,8 +16,17 @@ struct Account {
     let nom: String
     let etablissement: String?
     let students: [Student]
+    /// Modules EcoleDirecte (code -> activé), pour le compte et par élève.
+    var modules: [String: Bool] = [:]
+    var studentModules: [Int: [String: Bool]] = [:]
 
     var isParent: Bool { typeCompte != "E" }
+
+    /// Faux uniquement si EcoleDirecte indique explicitement que le module est désactivé.
+    func moduleEnabled(_ code: String, eleveId: Int?) -> Bool {
+        if let id = eleveId, let v = studentModules[id]?[code] { return v }
+        return modules[code] ?? true
+    }
 }
 
 extension Account {
@@ -34,6 +43,13 @@ extension Account {
                 Student(id: $0["id"].int ?? 0, prenom: $0["prenom"].str, nom: $0["nom"].str, classe: $0["classe"]["libelle"].string)
             }
         }
+        func mods(_ list: J) -> [String: Bool] {
+            var out: [String: Bool] = [:]
+            for m in list.array { if let c = m["code"].string { out[c] = m["enable"].isNull ? true : m["enable"].bool } }
+            return out
+        }
+        modules = mods(a["modules"])
+        for e in a["profile"]["eleves"].array { if let id = e["id"].int { studentModules[id] = mods(e["modules"]) } }
     }
 }
 
@@ -234,6 +250,249 @@ struct DevoirDetail: Identifiable, Hashable {
     let contenuHTML: String
     let prof: String?
     let interrogation: Bool
+    var files: [FileRef] = []
+}
+
+/// Ce qui a été fait en classe (contenu de séance du cahier de textes).
+struct Seance: Identifiable, Hashable {
+    let id: Int
+    let matiere: String
+    let prof: String?
+    let html: String
+    let files: [FileRef]
+}
+
+// MARK: - Fichiers
+
+/// Fichier téléchargeable (telechargement.awp). `kind` absent = document administratif / bulletin.
+struct FileRef: Identifiable, Hashable {
+    enum Kind: String { case cdt = "FICHIER_CDT", pieceJointe = "PIECE_JOINTE", cloud = "CLOUD", menu = "FICHIER_MENU_RESTAURATION" }
+    let fileId: String
+    var kind: Kind? = nil
+    let name: String
+    var size: Int? = nil
+    var archive: String? = nil
+    var id: String { "\(kind?.rawValue ?? "DOC"):\(fileId)" }
+
+    var sizeText: String? {
+        guard let size, size > 0 else { return nil }
+        return size < 1_048_576 ? "\(max(1, size / 1024)) Ko" : String(format: "%.1f Mo", Double(size) / 1_048_576).replacingOccurrences(of: ".", with: ",")
+    }
+}
+
+extension FileRef {
+    /// Pièces jointes du cahier de textes : [{ id, libelle, taille }].
+    static func cdt(_ list: J) -> [FileRef] {
+        list.array.compactMap { f in
+            guard let id = f["id"].string else { return nil }
+            return FileRef(fileId: id, kind: .cdt, name: f["libelle"].str, size: f["taille"].int)
+        }
+    }
+}
+
+// MARK: - Vie scolaire
+
+struct VSEvent: Identifiable, Hashable {
+    enum Kind: String, CaseIterable { case absence, retard, sanction, encouragement }
+    let id: String
+    let kind: Kind
+    let type: String
+    let title: String
+    let date: Date?
+    let when: String
+    let motif: String
+    let justifie: Bool
+    let par: String
+    let aFaire: String
+    let deroulement: String
+    let commentaire: String
+}
+
+struct VieScolaire {
+    var events: [VSEvent]
+    var sanctionsVisible = true
+    var encouragementsVisible = true
+    var justificationEnLigne = false
+
+    func visible(_ k: VSEvent.Kind) -> Bool {
+        switch k {
+        case .sanction: return sanctionsVisible
+        case .encouragement: return encouragementsVisible
+        default: return true
+        }
+    }
+}
+
+extension VieScolaire {
+    init(json d: J) {
+        func clean(_ s: String?) -> String {
+            HTML.plainText((s ?? "").replacingOccurrences(of: "<br\\s*/?>", with: " · ", options: [.regularExpression, .caseInsensitive]))
+        }
+        func event(_ e: J, fromAbsences: Bool) -> VSEvent {
+            let t = e["typeElement"].str
+            let low = t.lowercased()
+            let kind: VSEvent.Kind = low.contains("retard") ? .retard : low.contains("encourag") ? .encouragement : (fromAbsences || low.contains("absence")) ? .absence : .sanction
+            let date = ED.day(e["date"].string)
+            let label = clean(e["libelle"].string)
+            return VSEvent(
+                id: "\(kind.rawValue)-\(e["id"].str)",
+                kind: kind,
+                type: clean(t),
+                title: label.isEmpty ? (kind == .sanction ? clean(t) : kind.label) : label,
+                date: date,
+                when: { let w = clean(e["displayDate"].string); return w.isEmpty ? date.map { ED.format($0, "dMMMyyyy") } ?? "" : w }(),
+                motif: clean(e["motif"].string),
+                justifie: e["justifie"].bool,
+                par: clean(e["par"].string),
+                aFaire: clean(e["aFaire"].string),
+                deroulement: clean(e["dateDeroulement"].string),
+                commentaire: clean(e["commentaire"].string)
+            )
+        }
+        let p = d["parametrage"]
+        events = (d["absencesRetards"].array.map { event($0, fromAbsences: true) } + d["sanctionsEncouragements"].array.map { event($0, fromAbsences: false) })
+            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        sanctionsVisible = p["sanctionsVisible"].isNull || p["sanctionsVisible"].bool
+        encouragementsVisible = p["encouragementsVisible"].isNull || p["encouragementsVisible"].bool
+        justificationEnLigne = p["justificationEnLigne"].bool
+    }
+}
+
+extension VSEvent.Kind {
+    var label: String {
+        switch self {
+        case .absence: return "Absence"
+        case .retard: return "Retard"
+        case .sanction: return "Sanction"
+        case .encouragement: return "Encouragement"
+        }
+    }
+    var plural: String { label + "s" }
+    var icon: String {
+        switch self {
+        case .absence: return "person.crop.circle.badge.xmark"
+        case .retard: return "clock"
+        case .sanction: return "exclamationmark.triangle"
+        case .encouragement: return "rosette"
+        }
+    }
+}
+
+struct Correspondance: Identifiable, Hashable {
+    let id: String
+    let date: Date?
+    let titre: String
+    let auteur: String
+    let html: String
+}
+
+// MARK: - Documents
+
+struct EDDocument: Identifiable, Hashable {
+    let id: Int
+    let libelle: String
+    let idEleve: Int?
+    let date: Date?
+    let signatureDemandee: Bool
+
+    init(id: Int, libelle: String, idEleve: Int?, date: Date?, signatureDemandee: Bool = false) {
+        self.id = id
+        self.libelle = libelle
+        self.idEleve = idEleve
+        self.date = date
+        self.signatureDemandee = signatureDemandee
+    }
+
+    init?(json d: J) {
+        guard let id = d["id"].int else { return nil }
+        self.init(id: id, libelle: d["libelle"].str, idEleve: d["idEleve"].int.flatMap { $0 == 0 ? nil : $0 }, date: ED.day(d["date"].string), signatureDemandee: d["signatureDemandee"].bool)
+    }
+}
+
+enum DocCategory: String, CaseIterable, Identifiable {
+    case notes, viescolaire, administratifs, factures, inscriptions
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .notes: return "Bulletins"
+        case .viescolaire: return "Vie scolaire"
+        case .administratifs: return "Administratifs"
+        case .factures: return "Factures"
+        case .inscriptions: return "Inscriptions"
+        }
+    }
+}
+
+typealias DocumentsData = [DocCategory: [EDDocument]]
+
+// MARK: - Informations et ressources
+
+struct PostIt: Identifiable, Hashable {
+    let id: Int
+    let html: String
+    let debut: String
+    let auteur: String
+}
+
+struct Manuel: Identifiable, Hashable {
+    let libelle: String
+    let url: URL?
+    let cover: URL?
+    let editeur: String
+    let disciplines: [String]
+    var id: String { libelle + (url?.absoluteString ?? "") }
+}
+
+struct Formulaire: Identifiable, Hashable {
+    let id: Int
+    let titre: String
+    let intro: String
+    let fini: Date?
+    let questions: Int
+}
+
+struct MenuSemaine: Identifiable, Hashable {
+    let semaine: Int
+    let docs: [FileRef]
+    var id: Int { semaine }
+}
+
+struct EspaceTravail: Identifiable, Hashable {
+    let id: Int
+    let titre: String
+    let resume: String
+    let nbMembres: Int
+    let estMembre: Bool
+    let creePar: String
+}
+
+struct CloudNode: Identifiable, Hashable {
+    let id: String
+    let isFolder: Bool
+    let libelle: String
+    let date: Date?
+    let taille: Int?
+    var children: [CloudNode]
+
+    init(id: String, isFolder: Bool, libelle: String, date: Date? = nil, taille: Int? = nil, children: [CloudNode] = []) {
+        self.id = id
+        self.isFolder = isFolder
+        self.libelle = libelle
+        self.date = date
+        self.taille = taille
+        self.children = children
+    }
+
+    init(json n: J) {
+        self.init(
+            id: n["id"].str,
+            isFolder: n["type"].str == "folder",
+            libelle: n["libelle"].str,
+            date: ED.dateTime(n["date"].string),
+            taille: n["taille"].int,
+            children: n["children"].array.map(CloudNode.init(json:))
+        )
+    }
 }
 
 // MARK: - Messagerie
@@ -279,7 +538,7 @@ extension MessageResume {
 struct MessageDetail: Hashable {
     let resume: MessageResume
     let html: String
-    let filesCount: Int
+    var files: [FileRef] = []
 }
 
 struct Inbox {

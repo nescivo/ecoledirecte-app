@@ -1,6 +1,12 @@
 import SwiftUI
 
-enum AppTab: Hashable { case home, notes, agenda, devoirs, messages }
+enum AppTab: Hashable {
+    case home, agenda, devoirs, messages, plus
+    /// Rubriques de l'onglet « Plus ».
+    case notes, vie, documents, ressources
+
+    static let more: [AppTab] = [.notes, .vie, .documents, .ressources]
+}
 
 struct Toast: Identifiable, Equatable {
     let id = UUID()
@@ -18,6 +24,18 @@ final class AppModel {
     private(set) var service: (any SchoolService)?
     var notice: String?
     var tab: AppTab = .home
+    /// Rubrique ouverte dans l'onglet « Plus ».
+    var morePath = NavigationPath()
+
+    /// Ouvre un onglet ou une rubrique de « Plus ».
+    func open(_ t: AppTab) {
+        if AppTab.more.contains(t) {
+            tab = .plus
+            morePath = NavigationPath([t])
+        } else {
+            tab = t
+        }
+    }
     var toast: Toast?
     /// Change à chaque « Actualiser » : les écrans rechargent leurs données.
     private(set) var refreshID = UUID()
@@ -63,6 +81,7 @@ final class AppModel {
         service = nil
         notice = message
         tab = .home
+        morePath = NavigationPath()
         toast = nil
     }
 

@@ -72,21 +72,24 @@ private let CHILDREN: [Child] = [
           ]),
 ]
 
-private struct DemoMessage { let box: String, from: String, subject: String, daysAgo: Int, hour: String, read: Bool, body: String }
+private struct DemoMessage {
+    let box: String, from: String, subject: String, daysAgo: Int, hour: String, read: Bool, body: String
+    var files: [String] = []
+}
 
 private let MESSAGES: [DemoMessage] = [
-    DemoMessage(box: "E1001", from: "Mme Lefèvre", subject: "Sortie au musée jeudi prochain", daysAgo: 0, hour: "08:12", read: false, body: "<p>Bonjour Léo,</p><p>La classe de 4e B se rendra au musée des Beaux-Arts <strong>jeudi prochain</strong>. Départ à 8 h 30 devant le collège, retour vers 16 h.</p><p>Pense à rapporter l’autorisation signée avant lundi et à prévoir un pique-nique.</p><p>Mme Lefèvre</p>"),
+    DemoMessage(box: "E1001", from: "Mme Lefèvre", subject: "Sortie au musée jeudi prochain", daysAgo: 0, hour: "08:12", read: false, body: "<p>Bonjour Léo,</p><p>La classe de 4e B se rendra au musée des Beaux-Arts <strong>jeudi prochain</strong>. Départ à 8 h 30 devant le collège, retour vers 16 h.</p><p>Pense à rapporter l’autorisation signée avant lundi et à prévoir un pique-nique.</p><p>Mme Lefèvre</p>", files: ["Autorisation de sortie — musée.pdf"]),
     DemoMessage(box: "F", from: "Vie scolaire", subject: "Réunion parents-professeurs", daysAgo: 1, hour: "17:02", read: false, body: "<p>Madame, Monsieur,</p><p>Les rencontres parents-professeurs auront lieu <strong>mardi et jeudi prochains</strong>, de 16 h 30 à 19 h 30. Les créneaux sont à réserver dans l’espace « Rendez-vous ».</p><p>La Vie scolaire</p>"),
     DemoMessage(box: "E1002", from: "Mme Moreau", subject: "Matériel pour l’atelier peinture", daysAgo: 1, hour: "12:40", read: false, body: "<p>Bonjour Zoé,</p><p>Pour l’atelier de mercredi, apporte une blouse ou un vieux tee-shirt, ainsi que tes pinceaux.</p><p>Mme Moreau</p>"),
     DemoMessage(box: "E1001", from: "M. Martin", subject: "Calculatrice obligatoire demain", daysAgo: 2, hour: "19:45", read: true, body: "<p>Bonsoir,</p><p>La calculatrice sera indispensable pour le contrôle de demain. Pensez à vérifier les piles !</p><p>M. Martin</p>"),
     DemoMessage(box: "F", from: "Administration", subject: "Photos de classe", daysAgo: 4, hour: "10:40", read: true, body: "<p>Bonjour,</p><p>Les photos de classe seront prises la semaine prochaine. Les bons de commande seront remis aux élèves.</p><p>L’administration</p>"),
     DemoMessage(box: "E1002", from: "Mrs Clarke", subject: "Well done on your presentation!", daysAgo: 5, hour: "16:15", read: true, body: "<p>Dear Zoé,</p><p>Your presentation about your favourite animal was excellent. Keep up the good work!</p><p>Mrs Clarke</p>"),
     DemoMessage(box: "F", from: "M. Garnier", subject: "Résultats du cross du collège", daysAgo: 7, hour: "15:21", read: true, body: "<p>Bravo à tous les participants du cross !</p><p>Le classement complet est affiché dans le hall. Les trois premiers de chaque catégorie sont qualifiés pour l’épreuve départementale.</p><p>M. Garnier</p>"),
-    DemoMessage(box: "F", from: "Intendance", subject: "Menus de la cantine du mois", daysAgo: 9, hour: "09:00", read: true, body: "<p>Bonjour,</p><p>Les menus du mois sont disponibles. Un repas à thème « saveurs d’Italie » est prévu en fin de mois.</p><p>Le service de restauration</p>"),
+    DemoMessage(box: "F", from: "Intendance", subject: "Menus de la cantine du mois", daysAgo: 9, hour: "09:00", read: true, body: "<p>Bonjour,</p><p>Les menus du mois sont disponibles. Un repas à thème « saveurs d’Italie » est prévu en fin de mois.</p><p>Le service de restauration</p>", files: ["Menus du mois.pdf"]),
     DemoMessage(box: "E1001", from: "Mme Roy", subject: "Groupes pour les exposés", daysAgo: 11, hour: "18:20", read: true, body: "<p>Bonjour,</p><p>Tu es dans le groupe 3 avec Inès et Hugo. Sujet : <em>la révolution industrielle en France</em>. Passage dans trois semaines.</p><p>Mme Roy</p>"),
     DemoMessage(box: "F", from: "Mrs Clarke", subject: "Échange linguistique : réunion d’information", daysAgo: 12, hour: "12:30", read: true, body: "<p>Dear parents,</p><p>Une réunion d’information sur l’échange avec notre collège partenaire en Angleterre aura lieu vendredi à 18 h en salle polyvalente.</p><p>Best regards,<br>Mrs Clarke</p>"),
     DemoMessage(box: "E1002", from: "Vie scolaire", subject: "Carnet de liaison oublié", daysAgo: 14, hour: "08:35", read: true, body: "<p>Bonjour Zoé,</p><p>Ton carnet de liaison a été retrouvé au CDI. Tu peux venir le chercher au bureau de la Vie scolaire.</p>"),
-    DemoMessage(box: "F", from: "Infirmerie", subject: "Campagne de vaccination", daysAgo: 15, hour: "11:05", read: true, body: "<p>Madame, Monsieur,</p><p>Une campagne de vaccination facultative est organisée au collège. Le formulaire de consentement est à rapporter avant la fin du mois.</p><p>L’infirmière scolaire</p>"),
+    DemoMessage(box: "F", from: "Infirmerie", subject: "Campagne de vaccination", daysAgo: 15, hour: "11:05", read: true, body: "<p>Madame, Monsieur,</p><p>Une campagne de vaccination facultative est organisée au collège. Le formulaire de consentement est à rapporter avant la fin du mois.</p><p>L’infirmière scolaire</p>", files: ["Formulaire de consentement.pdf"]),
     DemoMessage(box: "F", from: "Principal", subject: "Bienvenue à tous", daysAgo: 30, hour: "08:00", read: true, body: "<p>Madame, Monsieur,</p><p>Toute l’équipe du collège vous souhaite une excellente année scolaire. Consultez régulièrement cet espace pour suivre la scolarité de votre enfant.</p><p>Le principal</p>"),
 ]
 
@@ -249,7 +252,11 @@ final class DemoService: SchoolService {
     func devoirsDuJour(eleveId: Int, date: String) async throws -> [DevoirDetail] {
         await wait(150)
         return genDevoirs(child(eleveId)).filter { $0.resume.date == date }.map {
-            DevoirDetail(id: $0.resume.id, matiere: $0.resume.matiere, contenuHTML: $0.contenu, prof: $0.prof, interrogation: $0.resume.interrogation)
+            DevoirDetail(
+                id: $0.resume.id, matiere: $0.resume.matiere, contenuHTML: $0.contenu, prof: $0.prof, interrogation: $0.resume.interrogation,
+                // Une fiche jointe pour certains devoirs
+                files: $0.resume.id % 3 == 0 ? [FileRef(fileId: "\(80000 + $0.resume.id)", kind: .cdt, name: "Fiche — \($0.resume.matiere).pdf", size: 120_000 + ($0.resume.id % 7) * 31_000)] : []
+            )
         }
     }
 
@@ -264,7 +271,7 @@ final class DemoService: SchoolService {
         MESSAGES.enumerated().map { i, m in
             let id = 500 + i
             let date = ED.dateTime("\(ED.iso(ED.addDays(today, -m.daysAgo))) \(m.hour)") ?? .now
-            return (MessageResume(messageId: id, box: m.box, subject: m.subject, date: date, read: m.read || readIds.contains(id), sender: m.from, hasFiles: false), m.body)
+            return (MessageResume(messageId: id, box: m.box, subject: m.subject, date: date, read: m.read || readIds.contains(id), sender: m.from, hasFiles: !m.files.isEmpty), m.body)
         }
     }
 
@@ -279,6 +286,242 @@ final class DemoService: SchoolService {
         let body = list().first { $0.0.messageId == m.messageId }?.1 ?? ""
         var r = m
         r.read = true
-        return MessageDetail(resume: r, html: body, filesCount: 0)
+        let files = MESSAGES.enumerated().first { 500 + $0.offset == m.messageId }?.element.files ?? []
+        return MessageDetail(resume: r, html: body, files: files.enumerated().map { FileRef(fileId: "\(9100 + m.messageId * 10 + $0.offset)", kind: .pieceJointe, name: $0.element) })
+    }
+
+    // MARK: Contenu des séances
+
+    private static let seanceTexts: [String: [String]] = [
+        "FRANC": ["Lecture analytique de l’extrait du roman : relevé des procédés d’écriture.", "Leçon : les propositions subordonnées relatives, exercices d’application.", "Correction de la rédaction et méthode du paragraphe argumenté."],
+        "MATHS": ["Calcul littéral : développer et factoriser. Exercices faits en classe.", "Activité d’introduction aux fonctions, puis trace écrite.", "Correction du devoir maison et rappels sur le théorème de Pythagore."],
+        "HG": ["La Révolution française : les grandes étapes (1789-1799). Frise chronologique.", "Croquis : les espaces productifs en France, légende à compléter.", "Étude de document : la Déclaration des droits de l’homme et du citoyen."],
+        "ANG": ["Past simple vs present perfect. Oral practice in pairs.", "Listening: a trip to London. Vocabulary of transport.", "Reading comprehension and new vocabulary list."],
+        "ESP": ["La rutina diaria : verbos reflexivos.", "Compréhension orale : une vidéo sur Madrid.", "Expression orale : se présenter et présenter sa famille."],
+        "SVT": ["La cellule : observation au microscope et schéma légendé.", "Bilan du chapitre : la nutrition des organes.", "TP : mise en évidence de la respiration des levures."],
+        "PC": ["Circuits électriques : montage en série et en dérivation (TP).", "La loi d’Ohm : mesures et tracé de la caractéristique.", "Les atomes et les molécules : modèles moléculaires."],
+        "TECH": ["Projet : conception du prototype, répartition des tâches.", "Algorithmique : boucles et conditions sur Scratch."],
+        "EPS": ["Demi-fond : travail d’allure, 3 × 6 minutes.", "Badminton : service et déplacements."],
+        "ARTS": ["Production plastique : la couleur et la lumière.", "Analyse d’œuvre : les impressionnistes."],
+        "MUS": ["Apprentissage du chant (couplet 1).", "Écoute commentée : la musique baroque."],
+    ]
+
+    func seances(eleveId: Int, days: [String]) async throws -> [String: [Seance]] {
+        await wait(300)
+        let c = child(eleveId)
+        var out: [String: [Seance]] = [:]
+        for day in days {
+            guard let d = ED.day(day), d <= today, let slots = c.week[ED.calendar.component(.weekday, from: d)] else { out[day] = []; continue }
+            var r = RNG(hash("seance-\(day)") ^ c.id)
+            var seen = Set<String>()
+            out[day] = slots.map(\.code).filter { seen.insert($0).inserted }.filter { _ in r.next() < 0.8 }.enumerated().compactMap { i, code in
+                guard let sub = SUB[code] else { return nil }
+                let withDoc = r.next() < 0.3
+                let id = c.id * 100_000 + (Int(day.replacingOccurrences(of: "-", with: "").suffix(4)) ?? 0) * 10 + i
+                return Seance(
+                    id: id, matiere: sub.libelle, prof: sub.prof,
+                    html: "<p>\(r.pick(Self.seanceTexts[code] ?? ["Cours et exercices."]))</p>",
+                    files: withDoc ? [FileRef(fileId: "\(70000 + id % 9999)", kind: .cdt, name: "\(sub.libelle) — trace écrite.pdf", size: 90_000 + Int(r.next() * 400_000))] : []
+                )
+            }
+        }
+        return out
+    }
+
+    // MARK: Vie scolaire
+
+    func vieScolaire(eleveId: Int) async throws -> VieScolaire {
+        await wait()
+        let ago = { (n: Int) in ED.addDays(self.today, -n) }
+        let disp = { (n: Int) in ED.format(ago(n), "EEEEdMMMM") }
+        func ev(_ id: Int, _ kind: VSEvent.Kind, _ type: String, _ n: Int, _ title: String, when: String? = nil, motif: String = "", justifie: Bool = false, par: String = "", aFaire: String = "", deroulement: String = "") -> VSEvent {
+            VSEvent(id: "\(kind.rawValue)-\(id)", kind: kind, type: type, title: title, date: ago(n), when: when ?? ED.format(ago(n), "dMMMyyyy"),
+                    motif: motif, justifie: justifie, par: par, aFaire: aFaire, deroulement: deroulement, commentaire: "")
+        }
+        let events: [VSEvent]
+        if eleveId == 1001 {
+            events = [
+                ev(1, .absence, "Absence", 3, "1 demi-journée", when: "le \(disp(3)) de 08:00 à 12:15"),
+                ev(2, .retard, "Retard", 8, "12 minutes", when: "le \(disp(8)) à 08:12", motif: "Transport", justifie: true),
+                ev(11, .sanction, "Punition", 12, "Retenue", motif: "Travail non fait à plusieurs reprises", par: "M. Martin", aFaire: "Exercices de calcul littéral", deroulement: "\(disp(9)) de 15:45 à 16:45"),
+                ev(3, .absence, "Absence", 24, "4 demi-journées", when: "du \(disp(25)) au \(disp(24))", motif: "Maladie", justifie: true),
+                ev(12, .encouragement, "Encouragement", 30, "Félicitations", motif: "Excellent projet en technologie", par: "M. Bernard"),
+                ev(4, .retard, "Retard", 40, "7 minutes", when: "le \(disp(40)) à 13:52"),
+                ev(5, .retard, "Retard", 55, "5 minutes", when: "le \(disp(55)) à 08:05", motif: "Rendez-vous médical", justifie: true),
+            ]
+        } else {
+            events = [
+                ev(31, .encouragement, "Encouragement", 6, "Encouragements", motif: "Très bonne participation à l’oral", par: "Mrs Clarke"),
+                ev(21, .absence, "Absence", 16, "1 demi-journée", when: "le \(disp(16)) de 13:45 à 15:45", motif: "Rendez-vous médical", justifie: true),
+                ev(22, .retard, "Retard", 35, "9 minutes", when: "le \(disp(35)) à 08:09", justifie: true),
+                ev(32, .encouragement, "Encouragement", 45, "Tableau d’honneur", motif: "Travail sérieux et régulier", par: "Conseil de classe"),
+            ]
+        }
+        return VieScolaire(events: events, sanctionsVisible: true, encouragementsVisible: true, justificationEnLigne: true)
+    }
+
+    func carnet(eleveId: Int) async throws -> [Correspondance] {
+        await wait()
+        guard eleveId == 1001 else { return [] }
+        return [Correspondance(id: "1", date: ED.addDays(today, -6), titre: "Oubli de matériel", auteur: "Mme Moreau", html: "<p>Léo a oublié son matériel d’arts plastiques pour la deuxième fois ce mois-ci.</p>")]
+    }
+
+    // MARK: Documents
+
+    func documents(archive: String) async throws -> DocumentsData {
+        await wait()
+        let year = archive.isEmpty ? ED.schoolYear() : archive
+        let parts = year.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 2 else { return [:] }
+        let (y1, y2) = (parts[0], parts[1])
+        func date(_ y: Int, _ m: Int, _ d: Int) -> Date? { ED.calendar.date(from: DateComponents(year: y, month: m, day: d)) }
+        var id = 3000 + y1 * 10 - 20000
+        func doc(_ libelle: String, _ d: Date?, _ eleve: Int? = nil, sign: Bool = false) -> EDDocument {
+            id += 1
+            return EDDocument(id: id, libelle: libelle, idEleve: eleve, date: d, signatureDemandee: sign)
+        }
+        var out: DocumentsData = [:]
+        for c in CHILDREN {
+            out[.viescolaire, default: []].append(doc("Certificat de scolarité \(year) — \(c.prenom)", date(y1, 9, 5), c.id))
+            if archive.isEmpty {
+                out[.notes, default: []].append(doc("Relevé de notes intermédiaire — \(c.prenom)", ED.addDays(today, -20), c.id))
+            } else {
+                out[.notes, default: []] += [
+                    doc("Bulletin du 1er trimestre — \(c.prenom)", date(y1, 12, 20), c.id),
+                    doc("Bulletin du 2e trimestre — \(c.prenom)", date(y2, 3, 28), c.id),
+                    doc("Bulletin du 3e trimestre — \(c.prenom)", date(y2, 6, 30), c.id),
+                ]
+            }
+        }
+        out[.administratifs] = [doc("Règlement intérieur", date(y1, 9, 2)), doc("Calendrier des conseils de classe", date(y1, 10, 1))]
+        if archive.isEmpty { out[.administratifs]?.append(doc("Autorisation de sortie — musée des Beaux-Arts", ED.addDays(today, -1), 1001, sign: true)) }
+        let months = archive.isEmpty ? [9, 10, 11].filter { (date(y1, $0 + 1, 5) ?? .distantFuture) <= today } : [9, 10, 11, 12, 1, 2, 3, 4, 5, 6]
+        out[.factures] = months.map { m in
+            let y = m >= 9 ? y1 : y2
+            let label = ED.format(date(y, m, 1) ?? today, "MMMMyyyy")
+            return doc("Facture restauration — \(label)", date(m == 12 ? y + 1 : y, m % 12 + 1, 5))
+        }
+        return out
+    }
+
+    func download(_ f: FileRef) async throws -> URL {
+        await wait(400)
+        return try LocalFiles.save(Self.pdf(title: f.name.replacingOccurrences(of: ".pdf", with: ""), lines: [
+            "Document de demonstration - Mon Ecole",
+            "Compte fictif : aucune donnee reelle.",
+            "Genere le \(ED.format(.now, "dMMMMyyyy")).",
+        ]), name: f.name, mimeType: "application/pdf")
+    }
+
+    /// Petit PDF valide (une page de texte), pour que les téléchargements de la démo fonctionnent.
+    private static func pdf(title: String, lines: [String]) -> Data {
+        func ascii(_ t: String) -> String {
+            let folded = t.folding(options: .diacriticInsensitive, locale: ED.locale)
+                .replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "—", with: "-").replacingOccurrences(of: "–", with: "-")
+            return String(folded.unicodeScalars.filter { $0.value >= 0x20 && $0.value < 0x7F }.map(Character.init))
+                .replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "(", with: "\\(").replacingOccurrences(of: ")", with: "\\)")
+        }
+        let text = (["BT /F1 20 Tf 60 770 Td (\(ascii(title))) Tj ET"] + lines.enumerated().map { "BT /F1 12 Tf 60 \(730 - $0.offset * 20) Td (\(ascii($0.element))) Tj ET" }).joined(separator: "\n")
+        let objs = [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+            "<< /Length \(text.utf8.count) >>\nstream\n\(text)\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        ]
+        var pdf = "%PDF-1.4\n"
+        var offsets: [Int] = []
+        for (i, o) in objs.enumerated() {
+            offsets.append(pdf.utf8.count)
+            pdf += "\(i + 1) 0 obj\n\(o)\nendobj\n"
+        }
+        let xref = pdf.utf8.count
+        pdf += "xref\n0 \(objs.count + 1)\n0000000000 65535 f \n" + offsets.map { String(format: "%010ld 00000 n \n", $0) }.joined()
+        pdf += "trailer\n<< /Size \(objs.count + 1) /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF"
+        return Data(pdf.utf8)
+    }
+
+    // MARK: Informations et ressources
+
+    func infos(eleveId: Int) async throws -> [PostIt] {
+        await wait()
+        let fmt = { (n: Int) in ED.format(ED.addDays(self.today, n), "dMMM") }
+        return [
+            PostIt(id: 1, html: "<p><b>Rencontres parents-professeurs</b> : mardi et jeudi prochains, de 16 h 30 à 19 h 30. Les créneaux sont à réserver dans l’espace Rendez-vous d’EcoleDirecte.</p>", debut: fmt(-1), auteur: "Vie scolaire"),
+            PostIt(id: 2, html: "<p>Les cours se terminent le vendredi précédant les vacances à 16 h 30. Bonnes fêtes de fin d’année à toutes les familles.</p>", debut: fmt(-3), auteur: "Direction"),
+        ]
+    }
+
+    func manuels(eleveId: Int) async throws -> [Manuel] {
+        await wait()
+        let niveau = child(eleveId).classe.components(separatedBy: " ").first ?? ""
+        return [
+            Manuel(libelle: "Mathématiques \(niveau)", url: nil, cover: nil, editeur: "Éditions Démo", disciplines: ["Mathématiques"]),
+            Manuel(libelle: "Français \(niveau) — Livre unique", url: nil, cover: nil, editeur: "Éditions Démo", disciplines: ["Français"]),
+            Manuel(libelle: "Physique-Chimie cycle 4", url: nil, cover: nil, editeur: "Éditions Démo", disciplines: ["Physique-Chimie"]),
+        ]
+    }
+
+    func formulaires(eleveId: Int) async throws -> [Formulaire] {
+        await wait()
+        return [
+            Formulaire(id: 1, titre: "Sondage — sortie de fin d’année", intro: "Merci d’indiquer la destination préférée pour la sortie de fin d’année.", fini: nil, questions: 3),
+            Formulaire(id: 2, titre: "Fiche d’urgence \(ED.schoolYear())", intro: "Coordonnées des personnes à prévenir en cas d’urgence.", fini: ED.addDays(today, -85), questions: 8),
+        ]
+    }
+
+    func menus() async throws -> [MenuSemaine] {
+        await wait()
+        let monday = ED.monday(of: today)
+        func label(_ d: Date) -> String { "Menus du \(ED.format(d, "d")) au \(ED.format(ED.addDays(d, 4), "dMMMM"))" }
+        return [
+            MenuSemaine(semaine: ED.weekNumber(monday), docs: [FileRef(fileId: "501", kind: .menu, name: label(monday))]),
+            MenuSemaine(semaine: ED.weekNumber(ED.addDays(monday, 7)), docs: [FileRef(fileId: "502", kind: .menu, name: label(ED.addDays(monday, 7)))]),
+        ]
+    }
+
+    func espacesTravail(eleveId: Int) async throws -> [EspaceTravail] {
+        await wait()
+        if eleveId == 1001 {
+            return [
+                EspaceTravail(id: 1, titre: "Club robotique", resume: "Construction et programmation de robots, le mardi midi.", nbMembres: 18, estMembre: true, creePar: "M. Bernard"),
+                EspaceTravail(id: 2, titre: "Atelier théâtre", resume: "Préparation du spectacle de fin d’année.", nbMembres: 24, estMembre: false, creePar: "Mme Lefèvre"),
+            ]
+        }
+        return [EspaceTravail(id: 3, titre: "Chorale du collège", resume: "Répétitions le jeudi de 12 h 30 à 13 h 30.", nbMembres: 31, estMembre: true, creePar: "M. Lambert")]
+    }
+
+    func cloud(eleveId: Int, folder: String?) async throws -> CloudNode {
+        await wait()
+        let root = Self.cloudRoot(eleveId)
+        guard let folder else { return root }
+        return Self.find(root, folder) ?? root
+    }
+
+    private static func cloudRoot(_ eleveId: Int) -> CloudNode {
+        let base = "\\DEMO\\E\\\(eleveId)"
+        let d = { (s: String) in ED.dateTime(s) }
+        if eleveId != 1001 {
+            return CloudNode(id: base, isFolder: true, libelle: "/", children: [
+                CloudNode(id: "\(base)\\Poeme.pdf", isFolder: false, libelle: "Poème — Liberté.pdf", date: d("2026-11-18 18:30"), taille: 52_224),
+            ])
+        }
+        return CloudNode(id: base, isFolder: true, libelle: "/", children: [
+            CloudNode(id: "\(base)\\Projet technologie", isFolder: true, libelle: "Projet technologie", date: d("2026-11-28 17:40"), children: [
+                CloudNode(id: "\(base)\\Projet technologie\\Cahier des charges.pdf", isFolder: false, libelle: "Cahier des charges.pdf", date: d("2026-11-20 18:02"), taille: 245_760),
+                CloudNode(id: "\(base)\\Projet technologie\\Planning.pdf", isFolder: false, libelle: "Planning du projet.pdf", date: d("2026-11-28 17:40"), taille: 98_304),
+            ]),
+            CloudNode(id: "\(base)\\Exposé histoire", isFolder: true, libelle: "Exposé histoire", date: d("2026-12-02 19:15"), children: [
+                CloudNode(id: "\(base)\\Exposé histoire\\Plan.pdf", isFolder: false, libelle: "Plan de l’exposé.pdf", date: d("2026-12-02 19:15"), taille: 61_440),
+            ]),
+            CloudNode(id: "\(base)\\Fiche fractions.pdf", isFolder: false, libelle: "Fiche de révision — fractions.pdf", date: d("2026-10-14 20:11"), taille: 143_360),
+        ])
+    }
+
+    private static func find(_ n: CloudNode, _ id: String) -> CloudNode? {
+        if n.id == id { return n }
+        for c in n.children { if let f = find(c, id) { return f } }
+        return nil
     }
 }
+

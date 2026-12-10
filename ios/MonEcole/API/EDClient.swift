@@ -36,6 +36,22 @@ protocol SchoolService: AnyObject {
     func messages() async throws -> Inbox
     func message(_ m: MessageResume) async throws -> MessageDetail
 
+    func vieScolaire(eleveId: Int) async throws -> VieScolaire
+    func carnet(eleveId: Int) async throws -> [Correspondance]
+    /// `archive` : "" pour l'année en cours, "2024-2025" pour une année passée.
+    func documents(archive: String) async throws -> DocumentsData
+    /// Télécharge un fichier et renvoie son emplacement local (temporaire), pour l'aperçu et le partage.
+    func download(_ f: FileRef) async throws -> URL
+    /// Contenu des séances, jour par jour ("YYYY-MM-DD").
+    func seances(eleveId: Int, days: [String]) async throws -> [String: [Seance]]
+    func infos(eleveId: Int) async throws -> [PostIt]
+    func manuels(eleveId: Int) async throws -> [Manuel]
+    func formulaires(eleveId: Int) async throws -> [Formulaire]
+    func menus() async throws -> [MenuSemaine]
+    func espacesTravail(eleveId: Int) async throws -> [EspaceTravail]
+    /// Cloud de l'élève (lecture seule). `folder` : identifiant du dossier, racine si nil.
+    func cloud(eleveId: Int, folder: String?) async throws -> CloudNode
+
     func clearCache()
     func forgetSession()
 }
@@ -177,16 +193,21 @@ final class EDClient: SchoolService {
 
     /// `auth` = étape de connexion : on n'utilise alors que les jetons de la réponse précédente.
     private func call(_ path: String, _ query: String = "", body: [String: Any] = [:], auth: Bool = false) async throws -> J {
+        try await serial { try await self.rawCall(path, query, body, auth) }
+    }
+
+    /// Exécute les appels l'un après l'autre (le jeton change à chaque réponse).
+    private func serial<T>(_ op: @escaping @MainActor () async throws -> T) async throws -> T {
         let previous = tail
-        let task = Task { @MainActor () async throws -> J in
+        let task = Task { @MainActor () async throws -> T in
             await previous?.value
-            return try await self.rawCall(path, query, body, auth)
+            return try await op()
         }
         tail = Task { _ = try? await task.value }
         return try await task.value
     }
 
-    private func rawCall(_ path: String, _ query: String, _ body: [String: Any], _ auth: Bool) async throws -> J {
+    private func request(_ path: String, _ query: String, _ body: [String: Any]) throws -> URLRequest {
         let q = (query.isEmpty ? "" : query + "&") + "v=\(Self.version)"
         guard let url = URL(string: "\(Self.base)/\(path)?\(q)") else { throw EDError(code: 0, message: "Adresse invalide") }
         var req = URLRequest(url: url)
@@ -201,8 +222,11 @@ final class EDClient: SchoolService {
         let json = try JSONSerialization.data(withJSONObject: body, options: [.withoutEscapingSlashes])
         let encoded = String(decoding: json, as: UTF8.self).addingPercentEncoding(withAllowedCharacters: .uriComponent) ?? ""
         req.httpBody = Data(("data=" + encoded).utf8)
+        return req
+    }
 
-        let (data, http) = try await send(req)
+    private func rawCall(_ path: String, _ query: String, _ body: [String: Any], _ auth: Bool) async throws -> J {
+        let (data, http) = try await send(try request(path, query, body))
         let headerTwofa = http?.value(forHTTPHeaderField: "2fa-token")
         let headerToken = http?.value(forHTTPHeaderField: "x-token")
         if auth {
@@ -304,21 +328,50 @@ final class EDClient: SchoolService {
         }
     }
 
-    func devoirsDuJour(eleveId: Int, date: String) async throws -> [DevoirDetail] {
+    /// Cahier de textes d'un jour (devoirs et contenu des séances), mis en cache.
+    private func cdtDay(_ eleveId: Int, _ date: String) async throws -> J {
         try await memo("devoirs:\(eleveId):\(date)") {
-            let d = try self.check(try await self.call("Eleves/\(eleveId)/cahierdetexte/\(date).awp", "verbe=get"))
-            return d["matieres"].array.compactMap { m in
-                let a = m["aFaire"]
-                guard !a.isNull else { return nil }
-                return DevoirDetail(
-                    id: a["idDevoir"].int ?? m["id"].int ?? 0,
-                    matiere: m["matiere"].str,
-                    contenuHTML: ED.b64decode(a["contenu"].string),
-                    prof: m["nomProf"].string,
-                    interrogation: m["interrogation"].bool
-                )
+            try self.check(try await self.call("Eleves/\(eleveId)/cahierdetexte/\(date).awp", "verbe=get"))
+        }
+    }
+
+    func devoirsDuJour(eleveId: Int, date: String) async throws -> [DevoirDetail] {
+        let d = try await cdtDay(eleveId, date)
+        return d["matieres"].array.compactMap { m in
+            let a = m["aFaire"]
+            guard !a.isNull else { return nil }
+            return DevoirDetail(
+                id: a["idDevoir"].int ?? m["id"].int ?? 0,
+                matiere: m["matiere"].str,
+                contenuHTML: ED.b64decode(a["contenu"].string),
+                prof: m["nomProf"].string,
+                interrogation: m["interrogation"].bool,
+                files: FileRef.cdt(a["documents"])
+            )
+        }
+    }
+
+    func seances(eleveId: Int, days: [String]) async throws -> [String: [Seance]] {
+        var out: [String: [Seance]] = [:]
+        for date in days {
+            let d: J
+            do {
+                d = try await cdtDay(eleveId, date)
+            } catch let e as EDError where !e.isSessionExpired {
+                out[date] = []
+                continue
+            }
+            out[date] = d["matieres"].array.compactMap { m -> Seance? in
+                // Contenu de séance de la matière ; à défaut, celui rattaché au devoir.
+                let own = m["contenuDeSeance"]
+                let c = (own["contenu"].string?.isEmpty == false || !own["documents"].array.isEmpty) ? own : m["aFaire"]["contenuDeSeance"]
+                let html = ED.b64decode(c["contenu"].string)
+                let files = FileRef.cdt(c["documents"])
+                guard !HTML.plainText(html).isEmpty || !files.isEmpty else { return nil }
+                return Seance(id: m["id"].int ?? 0, matiere: m["matiere"].str, prof: m["nomProf"].string, html: html, files: files)
             }
         }
+        return out
     }
 
     func setDevoirFait(eleveId: Int, idDevoir: Int, fait: Bool) async throws {
@@ -367,10 +420,194 @@ final class EDClient: SchoolService {
             self.readKeys.insert(m.id)
             var r = m
             r.read = true
-            return MessageDetail(resume: r, html: ED.b64decode(d["content"].string), filesCount: d["files"].array.count)
+            let files = d["files"].array.compactMap { f -> FileRef? in
+                guard let id = f["id"].string else { return nil }
+                return FileRef(fileId: id, kind: .pieceJointe, name: f["libelle"].string ?? f["name"].string ?? "Pièce jointe")
+            }
+            return MessageDetail(resume: r, html: ED.b64decode(d["content"].string), files: files)
+        }
+    }
+
+    // MARK: Vie scolaire
+
+    func vieScolaire(eleveId: Int) async throws -> VieScolaire {
+        try await memo("vs:\(eleveId)") {
+            VieScolaire(json: try self.check(try await self.call("eleves/\(eleveId)/viescolaire.awp", "verbe=get")))
+        }
+    }
+
+    /// Carnet de correspondance : structure peu documentée, lue avec prudence.
+    func carnet(eleveId: Int) async throws -> [Correspondance] {
+        try await memo("carnet:\(eleveId)") {
+            let d = try self.check(try await self.call("eleves/\(eleveId)/eleveCarnetCorrespondance.awp", "verbe=get"))
+            return (d["correspondances"].array + d["suivis"].array).map { x -> Correspondance in
+                let a = x["auteur"]
+                let auteur = a["nom"].string != nil
+                    ? [a["civilite"].str, a["prenom"].str, a["nom"].str].filter { !$0.isEmpty }.joined(separator: " ")
+                    : (x["auteur"].string ?? x["par"].str)
+                let decoded = ED.b64decode(x["contenu"].string)
+                let html = !decoded.isEmpty ? decoded : (x["contenu"].string ?? x["commentaire"].str)
+                return Correspondance(
+                    id: x["id"].string ?? UUID().uuidString,
+                    date: ED.day(x["date"].string ?? x["dateCreation"].string),
+                    titre: x["libelle"].string ?? x["titre"].string ?? x["type"].string ?? "Correspondance",
+                    auteur: auteur,
+                    html: html
+                )
+            }
+            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        }
+    }
+
+    // MARK: Documents
+
+    func documents(archive: String) async throws -> DocumentsData {
+        try await memo("docs:\(archive)") {
+            let q = "verbe=get&archive=\(archive)"
+            let d: J
+            if self.account?.isParent == true {
+                // Compte famille : familledocuments ; à défaut, la route des élèves.
+                do {
+                    d = try self.check(try await self.call("familledocuments.awp", q))
+                } catch let e as EDError where !e.isSessionExpired {
+                    d = try self.check(try await self.call("elevesDocuments.awp", q))
+                }
+            } else {
+                d = try self.check(try await self.call("elevesDocuments.awp", q))
+            }
+            var out: DocumentsData = [:]
+            for c in DocCategory.allCases { out[c] = d[c.rawValue].array.compactMap(EDDocument.init(json:)) }
+            return out
+        }
+    }
+
+    func download(_ f: FileRef) async throws -> URL {
+        var q = "verbe=get&fichierId=\(f.fileId.addingPercentEncoding(withAllowedCharacters: .uriComponent) ?? "")"
+        if let k = f.kind { q += "&leTypeDeFichier=\(k.rawValue)" }
+        if let a = f.archive { q += "&archive=true&anneeArchive=\(a)" }
+        let (data, http) = try await serial { () async throws -> (Data, HTTPURLResponse?) in
+            // Requête construite dans la file : elle porte le dernier jeton.
+            let r = try await self.send(try self.request("telechargement.awp", q, ["forceDownload": 0]))
+            if let t = r.1?.value(forHTTPHeaderField: "x-token"), !t.isEmpty { self.token = t }
+            return r
+        }
+        let type = http?.value(forHTTPHeaderField: "Content-Type") ?? ""
+        // EcoleDirecte répond en JSON en cas d'erreur.
+        if type.contains("json") || data.first == UInt8(ascii: "{"),
+           let obj = try? JSONSerialization.jsonObject(with: data),
+           let code = J(obj)["code"].int, code != 200 {
+            try check(J(obj))
+        }
+        guard !data.isEmpty, (http?.statusCode ?? 200) < 400 else {
+            throw EDError(code: http?.statusCode ?? 0, message: "Téléchargement impossible")
+        }
+        persist()
+        return try LocalFiles.save(data, name: f.name, mimeType: type)
+    }
+
+    // MARK: Informations et ressources
+
+    func infos(eleveId: Int) async throws -> [PostIt] {
+        try await memo("infos:\(eleveId)") {
+            let d = try self.check(try await self.call("E/\(eleveId)/timelineAccueilCommun.awp", "verbe=get"))
+            return d["postits"].array.map { p -> PostIt in
+                let a = p["auteur"]
+                return PostIt(
+                    id: p["id"].int ?? 0,
+                    html: ED.b64decode(p["contenu"].string),
+                    debut: p["dateDebut"].string ?? p["dateCreation"].str,
+                    auteur: [a["civilite"].str, a["prenom"].str, a["particule"].str, a["nom"].str].filter { !$0.isEmpty }.joined(separator: " ")
+                )
+            }
+        }
+    }
+
+    func manuels(eleveId: Int) async throws -> [Manuel] {
+        try await memo("manuels:\(eleveId)") {
+            try self.check(try await self.call("Eleves/\(eleveId)/manuelsNumeriques.awp", "verbe=get")).array.map { m -> Manuel in
+                Manuel(
+                    libelle: m["libelle"].str,
+                    url: m["url"].string.flatMap { URL(string: $0) },
+                    cover: m["urlCouverture"].string.flatMap { URL(string: $0) },
+                    editeur: m["editeur"].str,
+                    disciplines: m["disciplines"].array.compactMap { $0.string }
+                )
+            }
+        }
+    }
+
+    func formulaires(eleveId: Int) async throws -> [Formulaire] {
+        try await memo("forms:\(eleveId)") {
+            let d = try self.check(try await self.call("edforms.awp", "verbe=get", body: ["anneeForms": ED.schoolYear(), "typeEntity": "E", "idEntity": eleveId]))
+            return d.array.map { x -> Formulaire in
+                let f = x["formulaire"]
+                return Formulaire(
+                    id: f["id"].int ?? 0,
+                    titre: f["titre"].string ?? "Formulaire",
+                    intro: HTML.plainText(ED.b64decode(f["introduction"].string)),
+                    fini: ED.dateTime(x["participant"]["fini"].string),
+                    questions: x["questions"].array.count
+                )
+            }
+        }
+    }
+
+    func menus() async throws -> [MenuSemaine] {
+        try await memo("menus") {
+            try self.check(try await self.call("menusRestaurationScolaire.awp", "verbe=get")).array.map { w -> MenuSemaine in
+                MenuSemaine(semaine: w["semaine"].int ?? 0, docs: w["doc"].array.compactMap { d -> FileRef? in
+                    guard let id = d["id"].string else { return nil }
+                    return FileRef(fileId: id, kind: .menu, name: d["libelle"].str)
+                })
+            }
+        }
+    }
+
+    func espacesTravail(eleveId: Int) async throws -> [EspaceTravail] {
+        try await memo("espaces:\(eleveId)") {
+            try self.check(try await self.call("E/\(eleveId)/espacestravail.awp", "verbe=get")).array.map { w -> EspaceTravail in
+                EspaceTravail(
+                    id: w["id"].int ?? 0,
+                    titre: w["titre"].str,
+                    resume: HTML.plainText(ED.b64decode(w["resume"].string)),
+                    nbMembres: w["nbMembres"].int ?? 0,
+                    estMembre: w["estMembre"].bool,
+                    creePar: w["creePar"].str
+                )
+            }
+        }
+    }
+
+    func cloud(eleveId: Int, folder: String?) async throws -> CloudNode {
+        try await memo("cloud:\(eleveId):\(folder ?? "")") {
+            var q = "verbe=get"
+            if let folder, let f = folder.addingPercentEncoding(withAllowedCharacters: .uriComponent) { q += "&idfolder=\(f)" }
+            let d = try self.check(try await self.call("cloud/E/\(eleveId).awp", q))
+            return CloudNode(json: d.array.first ?? d)
         }
     }
 }
+
+// MARK: - Fichiers téléchargés
+
+enum LocalFiles {
+    /// Enregistre le fichier dans un dossier temporaire (effacé par iOS), sous son nom d'origine.
+    static func save(_ data: Data, name: String, mimeType: String) throws -> URL {
+        let mime = mimeType.components(separatedBy: ";")[0].trimmingCharacters(in: .whitespaces)
+        let ext = ["application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "application/zip": "zip", "text/plain": "txt"][mime]
+        var file = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespaces)
+        if file.isEmpty { file = "Document" }
+        if let ext, URL(fileURLWithPath: file).pathExtension.isEmpty { file += ".\(ext)" }
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Documents", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(file)
+        try data.write(to: url, options: .completeFileProtection)
+        return url
+    }
+}
+
 
 // MARK: - Trousseau
 

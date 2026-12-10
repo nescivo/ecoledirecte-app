@@ -271,9 +271,9 @@ struct MessageDetailView: View {
                     }
                     Divider()
                     HTMLText(html: d.html)
-                    if d.filesCount > 0 {
-                        Label("\(d.filesCount) pièce\(d.filesCount > 1 ? "s" : "") jointe\(d.filesCount > 1 ? "s" : "") — à consulter sur EcoleDirecte", systemImage: "paperclip")
-                            .font(.footnote).foregroundStyle(.secondary)
+                    if !d.files.isEmpty {
+                        Divider()
+                        FileList(files: d.files)
                     }
                 }
                 .padding(.horizontal, Metrics.gutter)

@@ -1,6 +1,7 @@
 # Mon École — app iPhone (SwiftUI)
 
-App native iOS 17+ pour suivre la scolarité sur EcoleDirecte : notes, agenda, devoirs, messagerie.
+App native iOS 17+ pour suivre la scolarité sur EcoleDirecte : notes, agenda, devoirs et contenu des séances,
+messagerie (avec pièces jointes), vie scolaire, documents, ressources (cantine, formulaires, manuels, cloud).
 Comptes **parent** (plusieurs enfants) et **élève**, plus un **compte démo** sans connexion.
 
 ## Lancer l'app sur le Mac
@@ -35,7 +36,8 @@ Comptes **parent** (plusieurs enfants) et **élève**, plus un **compte démo** 
 MonEcole/
   App/        point d'entrée, état de l'app (session, enfant choisi, devoirs cochés)
   API/        client EcoleDirecte (portage de web/src/api/ed.ts), modèles, compte démo
-  Views/      écrans : Aujourd'hui, Notes, Agenda, Devoirs, Messages, connexion
+  Views/      écrans : Aujourd'hui, Agenda, Devoirs, Messages, et sous « Plus » : Notes, Vie scolaire,
+              Documents, Ressources ; connexion
   Assets.xcassets  icône et couleur principale
 ```
 
@@ -47,3 +49,8 @@ MonEcole/
   les coches sont gardées sur l'iPhone.
 - Messagerie : la recherche porte sur l'objet, l'expéditeur et le contenu des messages **déjà lus**
   (ouvrir un message non lu le marquerait comme lu chez EcoleDirecte).
+- Fichiers (pièces jointes, documents, fiches des devoirs, cloud) : téléchargés dans un dossier temporaire
+  protégé, puis ouverts en aperçu (Coup d'œil), d'où l'on peut les partager ou les enregistrer.
+- Les rubriques dont le module est désactivé par l'établissement sont masquées ; un bloc de « Ressources »
+  indisponible (cloud, espaces de travail…) est simplement omis.
+- L'envoi de messages n'est pas proposé : cette partie de l'API n'est pas documentée.

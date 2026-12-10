@@ -1,4 +1,5 @@
 import Charts
+import QuickLook
 import SwiftUI
 import UIKit
 
@@ -338,4 +339,128 @@ enum Metrics {
     static let inner: CGFloat = 12
     static let radius: CGFloat = 20
     static let innerRadius: CGFloat = 14
+}
+
+// MARK: - Fichiers
+
+/// Ligne de fichier : touche → téléchargement puis aperçu (Coup d'œil), d'où l'on peut partager ou enregistrer.
+struct FileRow: View {
+    @Environment(AppModel.self) private var model
+    let file: FileRef
+    var subtitle: String? = nil
+    var compact = false
+
+    @State private var busy = false
+    @State private var preview: URL?
+
+    private var icon: String {
+        let ext = URL(fileURLWithPath: file.name).pathExtension.lowercased()
+        switch ext {
+        case "jpg", "jpeg", "png", "gif", "heic": return "photo"
+        case "doc", "docx", "odt", "txt": return "doc.text"
+        case "xls", "xlsx", "ods", "csv": return "tablecells"
+        case "ppt", "pptx", "odp": return "rectangle.on.rectangle"
+        case "zip": return "doc.zipper"
+        case "mp3", "m4a", "wav": return "waveform"
+        case "mp4", "mov": return "film"
+        default: return "doc.richtext"
+        }
+    }
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: Metrics.inner) {
+                Image(systemName: icon)
+                    .font(compact ? .body : .title3)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: compact ? 32 : 40, height: compact ? 32 : 40)
+                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(file.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).multilineTextAlignment(.leading).lineLimit(2)
+                    if let sub = [subtitle, file.sizeText].compactMap({ $0 }).joined(separator: " · ").nilIfEmpty {
+                        Text(sub).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                if busy {
+                    ProgressView()
+                } else {
+                    Image(systemName: "arrow.down.circle").font(.title3).foregroundStyle(Color.accentColor)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+        .quickLookPreview($preview)
+        .accessibilityHint("Télécharge et ouvre le fichier")
+    }
+
+    private func open() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                preview = try await model.api().download(file)
+            } catch is CancellationError {
+            } catch {
+                model.show(Toast(text: "Téléchargement impossible : \(error.localizedDescription)", isError: true))
+            }
+        }
+    }
+}
+
+/// Liste de fichiers dans une carte (pièces jointes d'un message, documents d'un devoir…).
+struct FileList: View {
+    let files: [FileRef]
+    var title = "Pièces jointes"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("\(title) (\(files.count))", systemImage: "paperclip")
+                .font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(files) { f in
+                FileRow(file: f, compact: true)
+                    .padding(10)
+                    .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: Metrics.innerRadius - 2, style: .continuous))
+            }
+        }
+    }
+}
+
+extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+/// Sélecteur à pastilles sur une ligne (défile si besoin), avec compteur facultatif.
+struct ChipPicker<T: Hashable>: View {
+    let options: [(value: T, label: String, count: Int?)]
+    @Binding var selection: T
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(options.enumerated()), id: \.offset) { _, o in
+                    let on = o.value == selection
+                    Button { withAnimation(.snappy) { selection = o.value } } label: {
+                        HStack(spacing: 6) {
+                            Text(o.label)
+                            if let c = o.count {
+                                Text("\(c)").monospacedDigit().foregroundStyle(on ? Color.white.opacity(0.8) : .secondary)
+                            }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(on ? Color.white : .primary)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(on ? Color.accentColor : Color(.secondarySystemGroupedBackground), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, Metrics.gutter)
+        }
+        .padding(.horizontal, -Metrics.gutter)
+    }
 }

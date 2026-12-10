@@ -8,6 +8,7 @@ struct HomeView: View {
             if let s = model.student {
                 VStack(alignment: .leading, spacing: Metrics.gap) {
                     header(s)
+                    InfosCard(student: s)
                     NowCard(student: s)
                     GradesCard(student: s)
                     HomeworkCard(student: s)
@@ -29,7 +30,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(ED.format(.now, "EEEEdMMMM").capitalizedFirst)
                 .font(.subheadline).foregroundStyle(.secondary)
-            Text("Bonjour, \(model.account?.prenom ?? "")").font(.title2.bold())
+            Text("\(ED.calendar.component(.hour, from: .now) >= 18 ? "Bonsoir" : "Bonjour"), \(model.account?.prenom ?? "")").font(.title2.bold())
             if model.account?.isParent == true {
                 (Text("La journée de ") + Text(s.prenom).bold() + Text(s.classe.map { " · \($0)" } ?? ""))
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -45,7 +46,7 @@ private struct NowCard: View {
     let student: Student
 
     var body: some View {
-        Card(title: "En ce moment", systemImage: "clock", actionTitle: "Agenda", action: { model.tab = .agenda }) {
+        Card(title: "En ce moment", systemImage: "clock", actionTitle: "Agenda", action: { model.open(.agenda) }) {
             Loader(id: [student.id.description, model.refreshID.uuidString]) {
                 try await model.api().emploiDuTemps(eleveId: student.id, debut: ED.startOfDay(.now), fin: ED.startOfDay(.now))
             } content: { courses in
@@ -115,7 +116,7 @@ private struct GradesCard: View {
     let student: Student
 
     var body: some View {
-        Card(title: "Notes", systemImage: "chart.bar", actionTitle: "Toutes", action: { model.tab = .notes }) {
+        Card(title: "Notes", systemImage: "chart.bar", actionTitle: "Toutes", action: { model.open(.notes) }) {
             Loader(id: [student.id.description, model.refreshID.uuidString]) {
                 try await model.api().notes(eleveId: student.id)
             } content: { data in
@@ -157,7 +158,7 @@ private struct HomeworkCard: View {
     let student: Student
 
     var body: some View {
-        Card(title: "Devoirs", systemImage: "checklist", actionTitle: "Tous", action: { model.tab = .devoirs }) {
+        Card(title: "Devoirs", systemImage: "checklist", actionTitle: "Tous", action: { model.open(.devoirs) }) {
             Loader(id: [student.id.description, model.refreshID.uuidString]) {
                 try await model.api().devoirs(eleveId: student.id)
             } content: { all in
@@ -192,7 +193,7 @@ private struct InboxCard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Card(title: "Messagerie", systemImage: "envelope", actionTitle: "Ouvrir", action: { model.tab = .messages }) {
+        Card(title: "Messagerie", systemImage: "envelope", actionTitle: "Ouvrir", action: { model.open(.messages) }) {
             Loader(id: model.refreshID) {
                 try await model.api().messages()
             } content: { inbox in
@@ -218,6 +219,43 @@ private struct InboxCard: View {
                     }
                 }
             }
+        }
+    }
+}
+
+// MARK: - Informations de l'établissement
+
+/// Messages d'accueil publiés par l'établissement (post-it). Masqué s'il n'y en a pas.
+private struct InfosCard: View {
+    @Environment(AppModel.self) private var model
+    let student: Student
+    @State private var items: [PostIt] = []
+
+    var body: some View {
+        Group {
+            if !items.isEmpty {
+                Card(title: "Informations", systemImage: "info.circle") {
+                    VStack(alignment: .leading, spacing: Metrics.inner) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { i, p in
+                            if i > 0 { Divider() }
+                            VStack(alignment: .leading, spacing: 4) {
+                                HTMLText(html: p.html).font(.subheadline)
+                                let meta = [p.auteur, p.debut.isEmpty ? "" : "le \(p.debut)"].filter { !$0.isEmpty }.joined(separator: " · ")
+                                if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(.secondary) }
+                            }
+                        }
+                    }
+                }
+                .overlay(alignment: .leading) {
+                    UnevenRoundedRectangle(topLeadingRadius: Metrics.radius, bottomLeadingRadius: Metrics.radius, style: .continuous)
+                        .fill(Color.accentColor)
+                        .frame(width: 4)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: Metrics.radius, style: .continuous))
+            }
+        }
+        .task(id: [student.id.description, model.refreshID.uuidString]) {
+            items = (try? await model.api().infos(eleveId: student.id)) ?? []
         }
     }
 }
