@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { EDClient, type QCM, type Student } from './api/ed';
 import { DemoClient } from './api/demo';
-import { Avatar, Icon, type IconName } from './ui';
+import { Avatar, Icon, ToastProvider, type IconName } from './ui';
+import { kidColor } from './hooks';
 import HomeView from './views/Home';
 import NotesView from './views/Notes';
 import EdtView from './views/EmploiDuTemps';
@@ -54,7 +55,11 @@ export default function App() {
         }}
       />
     );
-  return <Shell client={client} onLogout={logout} />;
+  return (
+    <ToastProvider>
+      <Shell client={client} onLogout={logout} />
+    </ToastProvider>
+  );
 }
 
 const UI_KEY = 'ed-ui';
@@ -297,11 +302,18 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
             </h1>
             {a.nomEtablissement && <span className="muted small">{a.nomEtablissement}</span>}
           </div>
-          {client.isParent && students.length > 1 && (
-            <div className="seg kids" role="tablist" aria-label="Choisir l'enfant">
+          {students.length > 0 && (
+            <div className={`seg kids ${students.length === 1 ? 'single' : ''}`} role="tablist" aria-label={students.length > 1 ? "Choisir l'enfant" : 'Élève'}>
               {students.map((s) => (
-                <button key={s.id} role="tab" aria-selected={s.id === student?.id} className={s.id === student?.id ? 'on' : ''} onClick={() => setStudent(s)}>
-                  <Avatar name={`${s.prenom} ${s.nom}`} size={22} />
+                <button
+                  key={s.id}
+                  role="tab"
+                  aria-selected={s.id === student?.id}
+                  className={s.id === student?.id ? 'on' : ''}
+                  onClick={() => setStudent(s)}
+                  style={{ ['--kid' as string]: kidColor(client, s.id) }}
+                >
+                  <Avatar name={`${s.prenom} ${s.nom}`} size={24} color={kidColor(client, s.id)} />
                   <span>{s.prenom}</span>
                   {s.classe && <span className="kid-class">{s.classe}</span>}
                 </button>

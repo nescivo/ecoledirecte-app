@@ -100,7 +100,7 @@ export class EDClient {
   account?: Account;
 
   // Cache des requêtes de données : changer d'onglet est instantané, sans rappeler l'API.
-  private cache = new Map<string, Promise<unknown>>();
+  protected cache = new Map<string, Promise<unknown>>();
   private memo<T>(key: string, fn: () => Promise<T>): Promise<T> {
     let p = this.cache.get(key) as Promise<T> | undefined;
     if (!p) {
@@ -325,17 +325,73 @@ export class EDClient {
     return this.memo(`devoirs:${eleveId}:${date}`, async () => this.check(await this.call<DevoirsJour>(`Eleves/${eleveId}/cahierdetexte/${date}.awp`, 'verbe=get', {})));
   }
 
-  /** Messagerie : compte élève → eleves/{id}, compte parent → familles/{id}. */
-  private messagesBase() {
+  // ----- devoirs : marquer comme fait -----
+
+  /** Coche / décoche un devoir. Met aussi à jour les données en cache. */
+  async setDevoirFait(eleveId: number, idDevoir: number, fait: boolean) {
+    this.check(
+      await this.call(`Eleves/${eleveId}/cahierdetexte.awp`, 'verbe=put', {
+        idDevoirsEffectues: fait ? [idDevoir] : [],
+        idDevoirsNonEffectues: fait ? [] : [idDevoir],
+      }),
+    );
+    await this.patchDevoirCache(eleveId, idDevoir, fait);
+  }
+
+  protected async patchDevoirCache(eleveId: number, idDevoir: number, fait: boolean) {
+    for (const [key, p] of this.cache) {
+      if (!key.startsWith(`devoirs:${eleveId}`)) continue;
+      try {
+        const data: any = await p;
+        if (data?.matieres) {
+          for (const m of data.matieres) if (m.aFaire?.idDevoir === idDevoir) m.aFaire.effectue = fait;
+        } else if (data) {
+          for (const list of Object.values(data) as DevoirResume[][]) for (const d of list) if (d.idDevoir === idDevoir) d.effectue = fait;
+        }
+      } catch {
+        /* entrée en erreur : ignorée */
+      }
+    }
+  }
+
+  // ----- messagerie -----
+
+  /**
+   * Boîtes de réception consultables.
+   * Compte élève : la sienne. Compte parent : celle de la famille + celle de chaque enfant
+   * (EcoleDirecte permet aux parents de lire les messages de leurs enfants), ce qui permet
+   * de savoir à qui chaque message est adressé.
+   */
+  mailboxes(): Mailbox[] {
     const a = this.account!;
-    return a.typeCompte === 'E' ? `eleves/${a.id}` : `familles/${a.id}`;
+    if (a.typeCompte === 'E') return [{ key: `E${a.id}`, base: `eleves/${a.id}`, label: a.prenom, kind: 'eleve', eleveId: a.id }];
+    return [
+      { key: 'F', base: `familles/${a.id}`, label: 'Famille', kind: 'famille' },
+      ...this.students().map((s) => ({ key: `E${s.id}`, base: `eleves/${s.id}`, label: s.prenom, kind: 'eleve' as const, eleveId: s.id })),
+    ];
   }
 
-  async messages() {
-    return this.memo('messages', () => this.fetchMessages());
+  async messages(): Promise<Inbox> {
+    return this.memo('messages', async () => {
+      const boxes = this.mailboxes();
+      const items: MessageResume[] = [];
+      const unavailable: string[] = [];
+      for (const box of boxes) {
+        try {
+          const data = await this.fetchBox(box);
+          for (const m of data.messages?.received ?? []) items.push({ ...m, box: box.key });
+        } catch (e) {
+          // La boîte de la famille (ou de l'élève) est indispensable ; celles des enfants sont facultatives.
+          if (box.kind === 'famille' || boxes.length === 1) throw e;
+          unavailable.push(box.label);
+        }
+      }
+      items.sort((x, y) => y.date.localeCompare(x.date));
+      return { items, boxes, unavailable };
+    });
   }
 
-  private async fetchMessages() {
+  protected async fetchBox(box: Mailbox): Promise<MessagesData> {
     const q = new URLSearchParams({
       verbe: 'get',
       typeRecuperation: 'received',
@@ -347,23 +403,35 @@ export class EDClient {
       query: '',
       idClasseur: '0',
     });
-    return this.check(
-      await this.call<MessagesData>(`${this.messagesBase()}/messages.awp`, q.toString(), { anneeMessages: schoolYear() }),
-    );
+    return this.check(await this.call<MessagesData>(`${box.base}/messages.awp`, q.toString(), { anneeMessages: schoolYear() }));
   }
 
-  async message(id: number) {
-    return this.memo(`message:${id}`, () => this.fetchMessage(id));
+  async message(m: MessageResume): Promise<MessageDetail> {
+    const box = this.mailboxes().find((b) => b.key === m.box) ?? this.mailboxes()[0];
+    return this.memo(`message:${box.key}:${m.id}`, async () => {
+      const d = this.check(
+        await this.call<any>(`${box.base}/messages/${m.id}.awp`, 'verbe=get&mode=destinataire', { anneeMessages: schoolYear() }),
+      );
+      // Ouvrir un message le marque comme lu côté EcoleDirecte : on reflète ça dans la liste en cache.
+      m.read = true;
+      return { ...d, box: box.key, html: b64decode(d.content) } as MessageDetail;
+    });
   }
+}
 
-  private async fetchMessage(id: number) {
-    const d = this.check(
-      await this.call<any>(`${this.messagesBase()}/messages/${id}.awp`, 'verbe=get&mode=destinataire', {
-        anneeMessages: schoolYear(),
-      }),
-    );
-    return { ...d, html: b64decode(d.content) } as MessageDetail;
-  }
+export interface Mailbox {
+  key: string;
+  base: string;
+  label: string;
+  kind: 'famille' | 'eleve';
+  eleveId?: number;
+}
+
+export interface Inbox {
+  items: MessageResume[];
+  boxes: Mailbox[];
+  /** Boîtes des enfants que EcoleDirecte n'a pas laissé lire. */
+  unavailable: string[];
 }
 
 // ---------- types des réponses (champs utilisés) ----------
@@ -438,6 +506,8 @@ export interface DevoirsJour {
 
 export interface MessageResume {
   id: number;
+  /** Boîte de réception d'origine (voir Mailbox.key). */
+  box?: string;
   subject: string;
   date: string;
   read: boolean;

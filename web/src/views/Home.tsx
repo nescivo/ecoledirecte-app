@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
-import type { Cours, EDClient, Note, Student } from '../api/ed';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Cours, EDClient, Inbox, Note, NotesData, Student } from '../api/ed';
 import type { Tab } from '../App';
+import { boxInfo, kidColor, useDevoirs } from '../hooks';
 import { useLoad } from '../util';
-import { Avatar, Icon, Skeleton, fmtAvg, isoDay, num, parseDate, relDay, shortDate, tier } from '../ui';
+import { Avatar, Check, Icon, Skeleton, Tag, fmtAvg, isoDay, num, parseDate, relDay, shortDate, tier, type IconName } from '../ui';
 import { currentPeriode, noteOn20 } from './Notes';
 
 function useNow(ms = 30_000) {
@@ -26,6 +27,9 @@ function minutesLabel(min: number) {
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
+/** Note saisie il y a moins de 4 jours. */
+export const isNew = (n: Note) => (Date.now() - +parseDate(n.dateSaisie ?? n.date)) / 86_400_000 < 4;
+
 export default function HomeView({ client, eleve, go }: { client: EDClient; eleve: Student; go: (t: Tab) => void }) {
   const now = useNow();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -33,21 +37,21 @@ export default function HomeView({ client, eleve, go }: { client: EDClient; elev
 
   const edt = useLoad(() => client.emploiDuTemps(eleve.id, start, end), [eleve.id]);
   const notes = useLoad(() => client.notes(eleve.id), [eleve.id]);
-  const devoirs = useLoad(() => client.devoirs(eleve.id), [eleve.id]);
+  const devoirs = useDevoirs(client, eleve.id);
   const messages = useLoad(() => client.messages(), [client]);
 
   return (
     <div className="home">
       <section className="hero">
-        <Avatar name={`${eleve.prenom} ${eleve.nom}`} size={52} />
+        <Avatar name={`${eleve.prenom} ${eleve.nom}`} size={56} color={kidColor(client, eleve.id)} />
         <div>
-          <p className="muted">{now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="muted capitalize">{now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h2>
             {greeting(now)}, {client.isParent ? client.account!.prenom : eleve.prenom}
           </h2>
           {client.isParent && (
             <p className="muted small">
-              Suivi de {eleve.prenom}
+              Voici la journée de <strong>{eleve.prenom}</strong>
               {eleve.classe ? ` · ${eleve.classe}` : ''}
             </p>
           )}
@@ -55,29 +59,31 @@ export default function HomeView({ client, eleve, go }: { client: EDClient; elev
       </section>
 
       <div className="bento">
-        <NextClass data={edt.data} loading={edt.loading} error={edt.error} now={now} onOpen={() => go('edt')} />
+        <Today data={edt.data} loading={edt.loading} error={edt.error} now={now} onOpen={() => go('edt')} />
         <AverageTile data={notes.data} loading={notes.loading} error={notes.error} onOpen={() => go('notes')} />
         <LatestGrades notes={notes.data?.notes} loading={notes.loading} error={notes.error} onOpen={() => go('notes')} />
-        <UpcomingHomework data={devoirs.data} loading={devoirs.loading} error={devoirs.error} onOpen={() => go('devoirs')} />
-        <Inbox data={messages.data} loading={messages.loading} error={messages.error} onOpen={() => go('messages')} />
+        <Homework hw={devoirs} onOpen={() => go('devoirs')} />
+        <InboxTile client={client} data={messages.data} loading={messages.loading} error={messages.error} onOpen={() => go('messages')} />
       </div>
     </div>
   );
 }
 
-type TileProps<T> = { data?: T; loading: boolean; error?: string; onOpen: () => void };
+// ---------- tuile générique ----------
 
-function Tile({ title, icon, className = '', onOpen, children }: { title: string; icon: Parameters<typeof Icon>[0]['name']; className?: string; onOpen: () => void; children: React.ReactNode }) {
+function Tile({ title, icon, className = '', onOpen, action = 'Voir', children }: { title: string; icon: IconName; className?: string; onOpen: () => void; action?: string; children: ReactNode }) {
   return (
-    <button className={`tile ${className}`} onClick={onOpen}>
-      <span className="tile-head">
+    <section className={`tile ${className}`}>
+      <header className="tile-head">
         <span className="tile-title">
           <Icon name={icon} size={16} /> {title}
         </span>
-        <Icon name="right" size={16} className="tile-chev" />
-      </span>
+        <button className="tile-link" onClick={onOpen}>
+          {action} <Icon name="right" size={14} />
+        </button>
+      </header>
       {children}
-    </button>
+    </section>
   );
 }
 
@@ -87,156 +93,193 @@ function TileState({ loading, error }: { loading: boolean; error?: string }) {
   return null;
 }
 
-// ----- Prochain cours -----
+type TileProps<T> = { data?: T; loading: boolean; error?: string; onOpen: () => void };
 
-function NextClass({ data, loading, error, now, onOpen }: TileProps<Cours[]> & { now: Date }) {
+// ---------- Aujourd'hui : cours en cours / suivant + reste de la journée ----------
+
+function Today({ data, loading, error, now, onOpen }: TileProps<Cours[]> & { now: Date }) {
   const courses = (data ?? []).filter((c) => !c.isAnnule).sort((a, b) => a.start_date.localeCompare(b.start_date));
   const ongoing = courses.find((c) => parseDate(c.start_date) <= now && parseDate(c.end_date) > now);
   const next = courses.find((c) => parseDate(c.start_date) > now);
   const c = ongoing ?? next;
-  const todayLeft = courses.filter((x) => x.start_date.slice(0, 10) === isoDay(now) && parseDate(x.end_date) > now).length;
+  const day = c?.start_date.slice(0, 10);
+  const rest = courses.filter((x) => x !== c && x.start_date.slice(0, 10) === day && parseDate(x.start_date) > (c ? parseDate(c.start_date) : now));
+  const cancelled = (data ?? []).filter((x) => x.isAnnule && x.start_date.slice(0, 10) === isoDay(now) && parseDate(x.end_date) > now);
 
   return (
-    <Tile title={ongoing ? 'En cours' : 'Prochain cours'} icon="clock" className="tile-next" onOpen={onOpen}>
+    <Tile title={ongoing ? 'En ce moment' : 'Prochain cours'} icon="clock" className="tile-next" onOpen={onOpen} action="Agenda">
       {loading || error ? (
         <TileState loading={loading} error={error} />
       ) : !c ? (
-        <span className="tile-big">Pas de cours prévu 🎉</span>
+        <span className="tile-big">Pas de cours prévu cette semaine 🎉</span>
       ) : (
-        <span className="next" style={{ ['--subject' as string]: c.color || 'var(--accent)' }}>
-          <span className="next-subject">{c.matiere || c.text}</span>
-          <span className="next-meta">
-            <span>
-              {relDay(c.start_date)} · {c.start_date.slice(11, 16)} – {c.end_date.slice(11, 16)}
+        <div className="today-tile">
+          <div className="next" style={{ ['--subject' as string]: c.color || 'var(--accent)' }}>
+            <span className="next-subject">{c.matiere || c.text}</span>
+            <span className="next-meta">
+              <span className="capitalize">
+                {relDay(c.start_date)} · {c.start_date.slice(11, 16)} – {c.end_date.slice(11, 16)}
+              </span>
+              {c.salle && (
+                <span>
+                  <Icon name="pin" size={14} /> {c.salle}
+                </span>
+              )}
+              {c.prof && (
+                <span>
+                  <Icon name="user" size={14} /> {c.prof}
+                </span>
+              )}
             </span>
-            {c.salle && (
-              <span>
-                <Icon name="pin" size={14} /> {c.salle}
-              </span>
-            )}
-            {c.prof && (
-              <span>
-                <Icon name="user" size={14} /> {c.prof}
-              </span>
-            )}
-          </span>
-          <span className="next-foot">
             {ongoing ? (
-              <span className="pill pill-live">
-                <span className="live-dot" /> encore {minutesLabel(Math.max(1, Math.round((+parseDate(c.end_date) - +now) / 60000)))}
+              <span className="next-progress">
+                <span className="pill pill-live">
+                  <span className="live-dot" /> encore {minutesLabel(Math.max(1, Math.round((+parseDate(c.end_date) - +now) / 60000)))}
+                </span>
+                <span className="bar bar-live">
+                  <span style={{ width: `${Math.round(((+now - +parseDate(c.start_date)) / (+parseDate(c.end_date) - +parseDate(c.start_date))) * 100)}%` }} />
+                </span>
               </span>
             ) : (
-              parseDate(c.start_date).getTime() - now.getTime() < 12 * 3600_000 && (
-                <span className="pill">dans {minutesLabel(Math.max(1, Math.round((+parseDate(c.start_date) - +now) / 60000)))}</span>
+              +parseDate(c.start_date) - +now < 12 * 3600_000 && (
+                <span>
+                  <span className="pill">dans {minutesLabel(Math.max(1, Math.round((+parseDate(c.start_date) - +now) / 60000)))}</span>
+                </span>
               )
             )}
-            {todayLeft > 1 && <span className="muted small">{todayLeft} cours restants aujourd'hui</span>}
-          </span>
-        </span>
+          </div>
+          {(rest.length > 0 || cancelled.length > 0) && (
+            <ol className="mini-agenda" aria-label="Ensuite">
+              {rest.slice(0, 4).map((x) => (
+                <li key={x.id}>
+                  <span className="mini-time">{x.start_date.slice(11, 16)}</span>
+                  <i style={{ background: x.color || 'var(--accent)' }} />
+                  <span className="ellipsis">{x.matiere}</span>
+                  {x.isModifie && <span className="pill pill-info">Modifié</span>}
+                </li>
+              ))}
+              {rest.length > 4 && <li className="muted small">+ {rest.length - 4} autre(s)</li>}
+              {cancelled.map((x) => (
+                <li key={x.id} className="cancelled">
+                  <span className="mini-time">{x.start_date.slice(11, 16)}</span>
+                  <i style={{ background: x.color || 'var(--accent)' }} />
+                  <span className="ellipsis">{x.matiere}</span>
+                  <span className="pill pill-warn">Annulé</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       )}
     </Tile>
   );
 }
 
-// ----- Moyenne -----
+// ---------- Moyenne ----------
 
-function AverageTile({ data, loading, error, onOpen }: TileProps<Awaited<ReturnType<EDClient['notes']>>>) {
+function AverageTile({ data, loading, error, onOpen }: TileProps<NotesData>) {
   const p = data ? currentPeriode(data.periodes) : undefined;
   const avg = num(p?.ensembleMatieres?.moyenneGenerale);
   return (
-    <Tile title="Moyenne générale" icon="chart" className="tile-avg" onOpen={onOpen}>
+    <Tile title="Moyenne" icon="chart" className="tile-avg" onOpen={onOpen} action="Détail">
       {loading || error ? (
         <TileState loading={loading} error={error} />
       ) : (
-        <>
+        <div className="avg-tile">
           <span className={`stat tier-${tier(avg)}`}>
             {fmtAvg(avg)}
             <small>/20</small>
           </span>
           <span className="muted small">{p?.periode ?? 'Période en cours'}</span>
-        </>
+        </div>
       )}
     </Tile>
   );
 }
 
-// ----- Dernières notes -----
+// ---------- Dernières notes ----------
 
 function LatestGrades({ notes, loading, error, onOpen }: { notes?: Note[]; loading: boolean; error?: string; onOpen: () => void }) {
   const latest = (notes ?? []).slice().sort((a, b) => (b.dateSaisie ?? b.date).localeCompare(a.dateSaisie ?? a.date)).slice(0, 4);
+  const fresh = (notes ?? []).filter(isNew).length;
   return (
-    <Tile title="Dernières notes" icon="sparkle" className="tile-grades" onOpen={onOpen}>
+    <Tile title={fresh ? `Dernières notes · ${fresh} nouvelle${fresh > 1 ? 's' : ''}` : 'Dernières notes'} icon="sparkle" className="tile-grades" onOpen={onOpen} action="Toutes">
       {loading || error ? (
         <TileState loading={loading} error={error} />
       ) : !latest.length ? (
         <span className="muted">Aucune note pour l'instant</span>
       ) : (
-        <span className="grade-list">
+        <ul className="grade-list">
           {latest.map((n) => (
-            <span key={n.id} className="grade-row">
+            <li key={n.id} className="grade-row">
               <span className={`grade-chip tier-${tier(noteOn20(n))}`}>
                 {n.valeur}
                 <small>/{n.noteSur}</small>
               </span>
               <span className="grade-text">
-                <strong>{n.libelleMatiere}</strong>
+                <strong>
+                  {n.libelleMatiere}
+                  {isNew(n) && <span className="new-dot" aria-label="Nouvelle note" />}
+                </strong>
                 <span className="muted small">
                   {n.devoir || 'Évaluation'} · {shortDate(n.date)}
                 </span>
               </span>
-            </span>
+            </li>
           ))}
-        </span>
+        </ul>
       )}
     </Tile>
   );
 }
 
-// ----- Devoirs -----
+// ---------- Devoirs (cochables) ----------
 
-function UpcomingHomework({ data, loading, error, onOpen }: TileProps<Awaited<ReturnType<EDClient['devoirs']>>>) {
+function Homework({ hw, onOpen }: { hw: ReturnType<typeof useDevoirs>; onOpen: () => void }) {
   const today = isoDay(new Date());
-  const dates = Object.keys(data ?? {})
+  const dates = Object.keys(hw.data ?? {})
     .filter((d) => d >= today)
     .sort();
-  const first = dates[0];
-  const items = first ? data![first] : [];
+  // Premier jour qui a encore quelque chose à faire (sinon le premier jour).
+  const first = dates.find((d) => hw.data![d].some((x) => !x.effectue)) ?? dates[0];
+  const items = first ? hw.data![first] : [];
   const todo = items.filter((d) => !d.effectue).length;
   return (
-    <Tile title="Devoirs" icon="book" className="tile-hw" onOpen={onOpen}>
-      {loading || error ? (
-        <TileState loading={loading} error={error} />
+    <Tile title="Devoirs" icon="book" className="tile-hw" onOpen={onOpen} action="Tous">
+      {hw.loading || hw.error ? (
+        <TileState loading={hw.loading} error={hw.error} />
       ) : !first ? (
         <span className="tile-big">Rien à faire 🙌</span>
       ) : (
         <>
           <span className="tile-sub">
-            Pour <strong>{relDay(first).toLowerCase() === "aujourd'hui" ? "aujourd'hui" : relDay(first)}</strong> ·{' '}
-            {todo ? `${todo} à faire` : 'tout est fait ✓'}
+            Pour <strong className="lower">{relDay(first)}</strong>
+            <span className="muted">· {todo ? `${todo} à faire` : 'tout est fait ✓'}</span>
           </span>
-          <span className="hw-list">
-            {items.slice(0, 4).map((d) => (
-              <span key={d.idDevoir} className={`hw-row ${d.effectue ? 'done' : ''}`}>
-                <span className="check">{d.effectue && <Icon name="check" size={12} />}</span>
-                <span>{d.matiere}</span>
+          <ul className="hw-list">
+            {items.slice(0, 5).map((d) => (
+              <li key={d.idDevoir} className={`hw-row ${d.effectue ? 'done' : ''}`}>
+                <Check checked={d.effectue} busy={hw.pending.has(d.idDevoir)} onChange={() => hw.toggle(d)} label={`${d.matiere} : ${d.effectue ? 'fait' : 'à faire'}`} />
+                <span className="ellipsis">{d.matiere}</span>
                 {d.interrogation && <span className="pill pill-warn">Contrôle</span>}
-              </span>
+              </li>
             ))}
-          </span>
-          {dates.length > 1 && <span className="muted small">+ {dates.length - 1} autre(s) jour(s)</span>}
+          </ul>
         </>
       )}
     </Tile>
   );
 }
 
-// ----- Messagerie -----
+// ---------- Messagerie ----------
 
-function Inbox({ data, loading, error, onOpen }: TileProps<Awaited<ReturnType<EDClient['messages']>>>) {
-  const list = data?.messages?.received ?? [];
+function InboxTile({ client, data, loading, error, onOpen }: TileProps<Inbox> & { client: EDClient }) {
+  const list = data?.items ?? [];
   const unread = list.filter((m) => !m.read);
+  const shown = (unread.length ? unread : list).slice(0, 3);
+  const multi = (data?.boxes.length ?? 0) > 1;
   return (
-    <Tile title="Messagerie" icon="mail" className="tile-mail" onOpen={onOpen}>
+    <Tile title="Messagerie" icon="mail" className="tile-mail" onOpen={onOpen} action="Ouvrir">
       {loading || error ? (
         <TileState loading={loading} error={error} />
       ) : (
@@ -250,17 +293,28 @@ function Inbox({ data, loading, error, onOpen }: TileProps<Awaited<ReturnType<ED
               'Tout est lu ✓'
             )}
           </span>
-          <span className="mail-mini">
-            {(unread.length ? unread : list).slice(0, 2).map((m) => (
-              <span key={m.id} className="mail-mini-row">
-                <Avatar name={m.from?.name || '?'} size={28} />
-                <span>
-                  <strong>{m.subject || '(sans objet)'}</strong>
-                  <span className="muted small">{m.from?.name}</span>
-                </span>
-              </span>
-            ))}
-          </span>
+          <ul className="mail-mini">
+            {shown.map((m) => {
+              const info = multi ? boxInfo(client, data!.boxes, m.box) : undefined;
+              return (
+                <li key={`${m.box}:${m.id}`} className="mail-mini-row">
+                  <Avatar name={m.from?.name || '?'} size={32} />
+                  <span>
+                    <strong>{m.subject || '(sans objet)'}</strong>
+                    <span className="muted small">
+                      {m.from?.name}
+                      {info && (
+                        <>
+                          {' '}
+                          <Tag label={info.label} color={info.color} />
+                        </>
+                      )}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </>
       )}
     </Tile>

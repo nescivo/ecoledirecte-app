@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 
 // ---------- Icônes (traits 1.75px, style iOS / Lucide-like, dessinées ici) ----------
 
@@ -108,6 +108,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="m8.8 12 2.3 2.3 4.2-4.6" />
     </>
   ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </>
+  ),
   paperclip: <path d="m21 11.5-8.6 8.6a5 5 0 0 1-7-7l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7L10 17.9a1.7 1.7 0 0 1-2.3-2.3l8-8" />,
 };
 
@@ -182,12 +188,15 @@ export function initials(name: string) {
     .join('');
 }
 
-/** Pastille d'initiales ; la teinte dépend du nom (identité stable, purement décorative). */
-export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+/** Pastille d'initiales. `color` = couleur d'identité (enfant) ; sinon teinte dérivée du nom. */
+export function Avatar({ name, size = 40, color }: { name: string; size?: number; color?: string }) {
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
   return (
-    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38, ['--h' as string]: h }}>
+    <span
+      className={`avatar ${color ? 'avatar-kid' : ''}`}
+      style={{ width: size, height: size, fontSize: size * 0.38, ['--h' as string]: h, ...(color ? { ['--kid' as string]: color } : {}) }}
+    >
       {initials(name) || '?'}
     </span>
   );
@@ -285,5 +294,87 @@ export function Ring({ value, size = 120 }: { value: number; size?: number }) {
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
       />
     </svg>
+  );
+}
+
+// ---------- Identité des enfants ----------
+
+/** Couleur d'identité par enfant (ordre fixe ; toujours accompagnée du prénom). */
+export const KID_COLORS = ['#5652f0', '#e0457b', '#0d9488', '#d97706'];
+
+export function Tag({ label, color }: { label: string; color?: string }) {
+  return (
+    <span className="tag" style={color ? { ['--tag' as string]: color } : undefined}>
+      <i aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+// ---------- Case à cocher animée ----------
+
+export function Check({ checked, onChange, label, busy }: { checked: boolean; onChange: () => void; label: string; busy?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      className={`checkbox ${checked ? 'on' : ''} ${busy ? 'busy' : ''}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onChange();
+      }}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m5 12.5 4.5 4.5L19 7.5" />
+      </svg>
+    </button>
+  );
+}
+
+// ---------- Notifications (toasts) ----------
+
+
+interface ToastItem {
+  id: number;
+  text: string;
+  tone?: 'ok' | 'error';
+  action?: { label: string; run: () => void };
+}
+
+const ToastCtx = createContext<(t: Omit<ToastItem, 'id'>) => void>(() => {});
+export const useToast = () => useContext(ToastCtx);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<ToastItem[]>([]);
+  const seq = useRef(0);
+  const show = useCallback((t: Omit<ToastItem, 'id'>) => {
+    const id = ++seq.current;
+    setItems((list) => [...list.slice(-2), { ...t, id }]);
+    setTimeout(() => setItems((list) => list.filter((x) => x.id !== id)), t.action ? 5000 : 3200);
+  }, []);
+  return (
+    <ToastCtx.Provider value={show}>
+      {children}
+      <div className="toasts" role="status" aria-live="polite">
+        {items.map((t) => (
+          <div key={t.id} className={`toast ${t.tone ?? ''}`}>
+            <Icon name={t.tone === 'error' ? 'alert' : 'check'} size={18} />
+            <span>{t.text}</span>
+            {t.action && (
+              <button
+                onClick={() => {
+                  t.action!.run();
+                  setItems((list) => list.filter((x) => x.id !== t.id));
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </ToastCtx.Provider>
   );
 }

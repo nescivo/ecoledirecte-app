@@ -10,8 +10,9 @@ import {
   type Cours,
   type DevoirResume,
   type DevoirsJour,
+  type Inbox,
   type MessageDetail,
-  type MessagesData,
+  type MessageResume,
   type NotesData,
   type Note,
   type Periode,
@@ -265,17 +266,20 @@ function genDevoirs(child: Child, today: Date): Record<string, DemoHomework[]> {
   return out;
 }
 
-const MESSAGES: { from: string; subject: string; daysAgo: number; hour: string; read: boolean; body: string }[] = [
-  { from: 'Mme Lefèvre', subject: 'Sortie au musée jeudi prochain', daysAgo: 0, hour: '08:12', read: false, body: '<p>Bonjour,</p><p>La classe de 4e B se rendra au musée des Beaux-Arts <strong>jeudi prochain</strong>. Départ à 8 h 30 devant le collège, retour prévu vers 16 h.</p><p>Merci de prévoir un pique-nique et de signer l’autorisation jointe avant lundi.</p><p>Cordialement,<br>Mme Lefèvre</p>' },
-  { from: 'Vie scolaire', subject: 'Réunion parents-professeurs', daysAgo: 1, hour: '17:02', read: false, body: '<p>Madame, Monsieur,</p><p>Les rencontres parents-professeurs auront lieu le <strong>mardi 15 et le jeudi 17</strong>, de 16 h 30 à 19 h 30. Les créneaux sont à réserver depuis l’espace « Rendez-vous ».</p><p>La Vie scolaire</p>' },
-  { from: 'M. Martin', subject: 'Calculatrice obligatoire demain', daysAgo: 2, hour: '19:45', read: false, body: '<p>Bonsoir,</p><p>Je rappelle que la calculatrice sera indispensable pour le contrôle de demain. Pensez à vérifier les piles !</p><p>M. Martin</p>' },
-  { from: 'Administration', subject: 'Photos de classe', daysAgo: 4, hour: '10:40', read: true, body: '<p>Bonjour,</p><p>Les photos de classe seront prises la semaine prochaine. Les bons de commande seront distribués aux élèves.</p><p>L’administration</p>' },
-  { from: 'M. Garnier', subject: 'Résultats du cross du collège', daysAgo: 7, hour: '15:21', read: true, body: '<p>Bravo à tous les participants du cross !</p><p>Le classement complet est affiché dans le hall. Les trois premiers de chaque catégorie sont qualifiés pour le cross départemental.</p><p>M. Garnier</p>' },
-  { from: 'Intendance', subject: 'Menus de la cantine du mois', daysAgo: 9, hour: '09:00', read: true, body: '<p>Bonjour,</p><p>Les menus du mois sont disponibles. Un repas à thème « saveurs d’Italie » est prévu en fin de mois.</p><p>Le service de restauration</p>' },
-  { from: 'Mrs Clarke', subject: 'Échange linguistique : réunion d’information', daysAgo: 12, hour: '12:30', read: true, body: '<p>Dear parents,</p><p>Une réunion d’information sur l’échange avec notre collège partenaire en Angleterre aura lieu vendredi à 18 h en salle polyvalente.</p><p>Best regards,<br>Mrs Clarke</p>' },
-  { from: 'Infirmerie', subject: 'Campagne de vaccination', daysAgo: 15, hour: '11:05', read: true, body: '<p>Madame, Monsieur,</p><p>Une campagne de vaccination facultative est organisée au collège. Le formulaire de consentement est à rapporter avant la fin du mois.</p><p>L’infirmière scolaire</p>' },
-  { from: 'Mme Roy', subject: 'Exposés en histoire', daysAgo: 18, hour: '18:20', read: true, body: '<p>Bonjour,</p><p>Les groupes et les sujets des exposés ont été fixés en classe. Les passages commenceront dans trois semaines.</p><p>Mme Roy</p>' },
-  { from: 'Principal', subject: 'Bienvenue à tous', daysAgo: 30, hour: '08:00', read: true, body: '<p>Madame, Monsieur,</p><p>Toute l’équipe du collège vous souhaite une excellente année scolaire. N’hésitez pas à consulter régulièrement cet espace pour suivre la scolarité de votre enfant.</p><p>Le principal</p>' },
+const MESSAGES: { box: 'F' | 'E1001' | 'E1002'; from: string; subject: string; daysAgo: number; hour: string; read: boolean; body: string }[] = [
+  { box: 'E1001', from: 'Mme Lefèvre', subject: 'Sortie au musée jeudi prochain', daysAgo: 0, hour: '08:12', read: false, body: '<p>Bonjour Léo,</p><p>La classe de 4e B se rendra au musée des Beaux-Arts <strong>jeudi prochain</strong>. Départ à 8 h 30 devant le collège, retour vers 16 h.</p><p>Pense à rapporter l’autorisation signée avant lundi et à prévoir un pique-nique.</p><p>Mme Lefèvre</p>' },
+  { box: 'F', from: 'Vie scolaire', subject: 'Réunion parents-professeurs', daysAgo: 1, hour: '17:02', read: false, body: '<p>Madame, Monsieur,</p><p>Les rencontres parents-professeurs auront lieu <strong>mardi et jeudi prochains</strong>, de 16 h 30 à 19 h 30. Les créneaux sont à réserver dans l’espace « Rendez-vous ».</p><p>La Vie scolaire</p>' },
+  { box: 'E1002', from: 'Mme Moreau', subject: 'Matériel pour l’atelier peinture', daysAgo: 1, hour: '12:40', read: false, body: '<p>Bonjour Zoé,</p><p>Pour l’atelier de mercredi, apporte une blouse ou un vieux tee-shirt, ainsi que tes pinceaux.</p><p>Mme Moreau</p>' },
+  { box: 'E1001', from: 'M. Martin', subject: 'Calculatrice obligatoire demain', daysAgo: 2, hour: '19:45', read: true, body: '<p>Bonsoir,</p><p>La calculatrice sera indispensable pour le contrôle de demain. Pensez à vérifier les piles !</p><p>M. Martin</p>' },
+  { box: 'F', from: 'Administration', subject: 'Photos de classe', daysAgo: 4, hour: '10:40', read: true, body: '<p>Bonjour,</p><p>Les photos de classe seront prises la semaine prochaine. Les bons de commande seront remis aux élèves.</p><p>L’administration</p>' },
+  { box: 'E1002', from: 'Mrs Clarke', subject: 'Well done on your presentation!', daysAgo: 5, hour: '16:15', read: true, body: '<p>Dear Zoé,</p><p>Your presentation about your favourite animal was excellent. Keep up the good work!</p><p>Mrs Clarke</p>' },
+  { box: 'F', from: 'M. Garnier', subject: 'Résultats du cross du collège', daysAgo: 7, hour: '15:21', read: true, body: '<p>Bravo à tous les participants du cross !</p><p>Le classement complet est affiché dans le hall. Les trois premiers de chaque catégorie sont qualifiés pour l’épreuve départementale.</p><p>M. Garnier</p>' },
+  { box: 'F', from: 'Intendance', subject: 'Menus de la cantine du mois', daysAgo: 9, hour: '09:00', read: true, body: '<p>Bonjour,</p><p>Les menus du mois sont disponibles. Un repas à thème « saveurs d’Italie » est prévu en fin de mois.</p><p>Le service de restauration</p>' },
+  { box: 'E1001', from: 'Mme Roy', subject: 'Groupes pour les exposés', daysAgo: 11, hour: '18:20', read: true, body: '<p>Bonjour,</p><p>Tu es dans le groupe 3 avec Inès et Hugo. Sujet : <em>la révolution industrielle en France</em>. Passage dans trois semaines.</p><p>Mme Roy</p>' },
+  { box: 'F', from: 'Mrs Clarke', subject: 'Échange linguistique : réunion d’information', daysAgo: 12, hour: '12:30', read: true, body: '<p>Dear parents,</p><p>Une réunion d’information sur l’échange avec notre collège partenaire en Angleterre aura lieu vendredi à 18 h en salle polyvalente.</p><p>Best regards,<br>Mrs Clarke</p>' },
+  { box: 'E1002', from: 'Vie scolaire', subject: 'Carnet de liaison oublié', daysAgo: 14, hour: '08:35', read: true, body: '<p>Bonjour Zoé,</p><p>Ton carnet de liaison a été retrouvé au CDI. Tu peux venir le chercher au bureau de la Vie scolaire.</p>' },
+  { box: 'F', from: 'Infirmerie', subject: 'Campagne de vaccination', daysAgo: 15, hour: '11:05', read: true, body: '<p>Madame, Monsieur,</p><p>Une campagne de vaccination facultative est organisée au collège. Le formulaire de consentement est à rapporter avant la fin du mois.</p><p>L’infirmière scolaire</p>' },
+  { box: 'F', from: 'Principal', subject: 'Bienvenue à tous', daysAgo: 30, hour: '08:00', read: true, body: '<p>Madame, Monsieur,</p><p>Toute l’équipe du collège vous souhaite une excellente année scolaire. Consultez régulièrement cet espace pour suivre la scolarité de votre enfant.</p><p>Le principal</p>' },
 ];
 
 // ---------- client démo ----------
@@ -338,15 +342,21 @@ export class DemoClient extends EDClient {
     return genEdt(this.child(eleveId), debut, fin);
   }
 
+  private withOverrides(all: Record<string, DemoHomework[]>) {
+    const o = this.doneOverrides();
+    for (const list of Object.values(all)) for (const d of list) if (d.idDevoir in o) d.effectue = o[d.idDevoir];
+    return all;
+  }
+
   async devoirs(eleveId: number) {
     await wait();
-    const all = genDevoirs(this.child(eleveId), new Date(this.today.getFullYear(), this.today.getMonth(), this.today.getDate()));
+    const all = this.withOverrides(genDevoirs(this.child(eleveId), new Date(this.today.getFullYear(), this.today.getMonth(), this.today.getDate())));
     return Object.fromEntries(Object.entries(all).map(([d, list]) => [d, list.map(({ contenu: _c, ...rest }) => rest)]));
   }
 
   async devoirsDuJour(eleveId: number, date: string): Promise<DevoirsJour> {
     await wait();
-    const all = genDevoirs(this.child(eleveId), new Date(this.today.getFullYear(), this.today.getMonth(), this.today.getDate()));
+    const all = this.withOverrides(genDevoirs(this.child(eleveId), new Date(this.today.getFullYear(), this.today.getMonth(), this.today.getDate())));
     return {
       date,
       matieres: (all[date] ?? []).map((d) => ({
@@ -360,22 +370,53 @@ export class DemoClient extends EDClient {
     };
   }
 
+  // Devoirs cochés/décochés pendant la démo (conservés dans l'onglet).
+  private static DONE_KEY = 'ed-demo-done';
+  private doneOverrides(): Record<string, boolean> {
+    try {
+      return JSON.parse(sessionStorage.getItem(DemoClient.DONE_KEY) ?? '{}');
+    } catch {
+      return {};
+    }
+  }
+
+  async setDevoirFait(eleveId: number, idDevoir: number, fait: boolean) {
+    await wait(250);
+    const o = this.doneOverrides();
+    o[idDevoir] = fait;
+    try {
+      sessionStorage.setItem(DemoClient.DONE_KEY, JSON.stringify(o));
+    } catch {
+      /* ignoré */
+    }
+    await this.patchDevoirCache(eleveId, idDevoir, fait);
+  }
+
+  private readIds = new Set<number>();
+
   private messageList() {
     return MESSAGES.map((m, i) => {
       const d = addDays(this.today, -m.daysAgo);
-      return { id: 500 + i, subject: m.subject, date: `${isoDate(d)} ${m.hour}`, read: m.read, from: { name: m.from }, body: m.body };
+      const id = 500 + i;
+      return { id, box: m.box, subject: m.subject, date: `${isoDate(d)} ${m.hour}`, read: m.read || this.readIds.has(id), from: { name: m.from }, body: m.body };
     });
   }
 
-  async messages(): Promise<MessagesData> {
+  async messages(): Promise<Inbox> {
     await wait();
-    return { messages: { received: this.messageList().map(({ body: _b, ...m }) => m) } };
+    return {
+      items: this.messageList().map(({ body: _b, ...m }) => m as MessageResume),
+      boxes: this.mailboxes(),
+      unavailable: [],
+    };
   }
 
-  async message(id: number): Promise<MessageDetail> {
+  async message(m: MessageResume): Promise<MessageDetail> {
     await wait();
-    const m = this.messageList().find((x) => x.id === id)!;
-    const { body, ...rest } = m;
-    return { ...rest, html: body };
+    const x = this.messageList().find((y) => y.id === m.id)!;
+    this.readIds.add(m.id);
+    m.read = true;
+    const { body, ...rest } = x;
+    return { ...rest, read: true, html: body };
   }
 }

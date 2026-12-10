@@ -1,7 +1,18 @@
 import { useMemo, useState } from 'react';
 import type { EDClient, Note, Periode, Student } from '../api/ed';
 import { useLoad } from '../util';
-import { Empty, ErrorBox, Icon, Ring, Skeleton, Sparkline, fmtAvg, num, shortDate, tier } from '../ui';
+import { Empty, ErrorBox, Icon, Ring, Skeleton, Sparkline, fmtAvg, num, parseDate, shortDate, tier } from '../ui';
+
+const isNew = (n: Note) => (Date.now() - +parseDate(n.dateSaisie ?? n.date)) / 86_400_000 < 4;
+
+/** Écart à la moyenne de classe, ramené sur 20. */
+function vsClass(n: Note) {
+  const v = noteOn20(n);
+  const c = num(n.moyenneClasse);
+  const sur = num(n.noteSur) || 20;
+  if (isNaN(v) || isNaN(c) || n.nonSignificatif) return undefined;
+  return v - (c / sur) * 20;
+}
 
 export function noteOn20(n: Note) {
   const v = num(n.valeur);
@@ -134,7 +145,10 @@ export default function NotesView({ client, eleve }: { client: EDClient; eleve: 
             <div key={m.code} className={`card subject ${isOpen ? 'open' : ''}`}>
               <button className="subject-head" onClick={() => setOpen(isOpen ? undefined : m.code)} aria-expanded={isOpen}>
                 <span className="subject-name">
-                  <strong>{m.libelle}</strong>
+                  <strong>
+                    {m.libelle}
+                    {m.notes.some(isNew) && <span className="new-dot" aria-label="Nouvelle note" />}
+                  </strong>
                   <span className="muted small">
                     {m.notes.length} note{m.notes.length > 1 ? 's' : ''}
                   </span>
@@ -157,7 +171,10 @@ export default function NotesView({ client, eleve }: { client: EDClient; eleve: 
                           <small>/{n.noteSur}</small>
                         </span>
                         <span className="grade-text">
-                          <strong>{n.devoir || 'Évaluation'}</strong>
+                          <strong>
+                            {n.devoir || 'Évaluation'}
+                            {isNew(n) && <span className="pill pill-new">Nouveau</span>}
+                          </strong>
                           <span className="muted small">
                             {shortDate(n.date)}
                             {n.coef && n.coef !== '1' ? ` · coef ${n.coef}` : ''}
@@ -165,6 +182,15 @@ export default function NotesView({ client, eleve }: { client: EDClient; eleve: 
                             {n.nonSignificatif ? ' · non significative' : ''}
                           </span>
                         </span>
+                        {(() => {
+                          const d = vsClass(n);
+                          if (d === undefined || Math.abs(d) < 0.05) return null;
+                          return (
+                            <span className={`delta ${d > 0 ? 'up' : 'down'}`} title="Écart avec la moyenne de la classe">
+                              {d > 0 ? '▲' : '▼'} {Math.abs(d).toFixed(1).replace('.', ',')}
+                            </span>
+                          );
+                        })()}
                       </li>
                     ))}
                 </ul>
