@@ -3,7 +3,7 @@
 Client EcoleDirecte pour élèves et parents : notes, emploi du temps, devoirs, messagerie.
 
 - [`web/`](web/) : prototype web (React + Vite) pour tester l'API rapidement.
-- `ios/` : application iPhone (SwiftUI), à venir.
+- [`ios/`](ios/) : application iPhone (SwiftUI, iOS 17+) — ouvrir `ios/MonEcole.xcodeproj` dans Xcode.
 
 ## Aperçu (données fictives)
 
