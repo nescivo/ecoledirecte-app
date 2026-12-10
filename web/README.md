@@ -37,3 +37,22 @@ Elle disparaît à la fermeture de l'onglet ou à la déconnexion. Le mot de pas
 ## Avertissement
 
 L'API n'est pas publique et peut changer sans préavis. Application non affiliée à Aplim / EcoleDirecte.
+
+## Mettre le site en ligne gratuitement (Cloudflare Pages)
+
+Le site a besoin d'un petit relais vers EcoleDirecte (le navigateur ne peut pas l'appeler directement).
+Sur Cloudflare Pages, ce relais est déjà prêt dans `functions/api/ed/[[path]].js` (Pages Functions,
+inclus dans l'offre gratuite) : il ne stocke ni ne journalise aucun identifiant.
+
+1. Cloudflare → **Workers & Pages** → **Create** → onglet **Pages** → **Connect to Git** → dépôt `ecoledirecte-app`.
+2. Réglages de build :
+   - **Framework preset** : `None`
+   - **Build command** : `npm run build`
+   - **Build output directory** : `dist`
+   - **Root directory (advanced)** : `web`
+   - Variable d'environnement : `NODE_VERSION` = `22`
+3. **Save and Deploy**. Le site est en ligne sur `https://<nom>.pages.dev`, puis on peut ajouter un
+   sous-domaine (ex. `ecole.necivo.com`) dans **Custom domains**.
+
+Chaque `git push` sur `main` redéploie automatiquement.
+Pour réserver l'accès à quelques personnes : **Cloudflare Zero Trust → Access** (gratuit jusqu'à 50 utilisateurs).
