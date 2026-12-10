@@ -73,6 +73,9 @@ export function isoDate(d: Date): string {
 
 export class EDClient {
   private token = '';
+  // Second jeton renvoyé par EcoleDirecte (en-tête "2FA-Token"), à renvoyer à chaque appel.
+  private twofaToken = '';
+  private uuid = '';
   private gtk = '';
   // Petit « cookie jar » : nom -> valeur, mis à jour à chaque réponse.
   private cookies = new Map<string, string>();
@@ -117,13 +120,13 @@ export class EDClient {
     if (this.token) headers['X-Token'] = this.token;
     if (this.gtk) headers['X-Gtk'] = this.gtk;
     if (this.cookie) headers['X-Ed-Cookie'] = this.cookie;
+    if (this.twofaToken) headers['X-Ed-2fa-Token'] = this.twofaToken;
 
     const r = await fetch(`/api/ed/${path}${query ? `?${query}` : ''}`, {
       method: 'POST',
       headers,
-      // Format utilisé par le site officiel et les bibliothèques communautaires :
-      // JSON brut, les valeurs sensibles étant encodées individuellement (voir login / answerQCM).
-      body: 'data=' + JSON.stringify(body),
+      // Le JSON entier est encodé une seule fois (les valeurs, mot de passe compris, restent brutes dedans).
+      body: 'data=' + encodeURIComponent(JSON.stringify(body)),
     });
     const setCookie = r.headers.get('x-ed-set-cookie');
     if (setCookie) {
@@ -133,6 +136,8 @@ export class EDClient {
         /* ignoré */
       }
     }
+    const headerTwofa = r.headers.get('x-ed-2fa-token');
+    if (headerTwofa) this.twofaToken = headerTwofa;
     const headerToken = r.headers.get('x-token');
     if (headerToken) this.token = headerToken;
     let json: EDResponse<T>;
@@ -161,13 +166,17 @@ export class EDClient {
   /** Renvoie "2fa" si EcoleDirecte demande la question de sécurité (code 250). */
   async login(identifiant: string, motdepasse: string, fa?: DoubleAuthAnswer): Promise<'ok' | '2fa'> {
     await this.ensureGtk();
+    if (!this.uuid) this.uuid = crypto.randomUUID();
     const body: Record<string, unknown> = {
-      identifiant: encodeURIComponent(identifiant),
-      motdepasse: encodeURIComponent(motdepasse),
-      isRelogin: false,
-      uuid: '',
+      isReLogin: false,
+      identifiant,
+      motdepasse,
+      sesouvenirdemoi: false,
+      uuid: this.uuid,
+      fa: [],
     };
-    if (fa) body.fa = [fa];
+    // Après la question de sécurité, cn/cv sont envoyés directement dans le corps.
+    if (fa) Object.assign(body, { cn: fa.cn, cv: fa.cv });
     const json = await this.call<{ accounts: Account[] }>('login.awp', '', body);
     if (json.code === 250) return '2fa';
     const data = this.check(json);
@@ -186,7 +195,7 @@ export class EDClient {
 
   /** `raw` = la proposition telle que reçue (base64). */
   async answerQCM(raw: string): Promise<DoubleAuthAnswer> {
-    const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=post', { choix: encodeURIComponent(raw) }));
+    const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=post', { choix: raw }));
     return { cn: d.cn, cv: d.cv };
   }
 

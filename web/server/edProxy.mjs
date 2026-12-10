@@ -3,7 +3,7 @@
 // Il est sans état : il ne stocke ni ne journalise aucun identifiant, token ou contenu.
 
 const ED_BASE = process.env.ED_BASE || 'https://api.ecoledirecte.com/v3';
-const ED_VERSION = process.env.ED_VERSION || '4.75.0';
+const ED_VERSION = process.env.ED_VERSION || '8.1.0';
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
@@ -70,9 +70,11 @@ export function edProxy() {
       const token = req.headers['x-token'];
       const gtk = req.headers['x-gtk'];
       const cookie = req.headers['x-ed-cookie'];
+      const twofa = req.headers['x-ed-2fa-token'];
       if (typeof token === 'string' && token) headers['X-Token'] = token;
       if (typeof gtk === 'string' && gtk) headers['X-Gtk'] = gtk;
       if (typeof cookie === 'string' && cookie) headers['Cookie'] = cookie;
+      if (typeof twofa === 'string' && twofa) headers['2FA-Token'] = twofa;
 
       const body = await readBody(req);
       const r = await fetch(`${ED_BASE}/${path}?${qs}`, { method: 'POST', headers, body });
@@ -80,7 +82,7 @@ export function edProxy() {
       // Diagnostic : chemin, code EcoleDirecte et présence des en-têtes (jamais de valeurs ni de contenu)
       let code = '?';
       try { code = JSON.parse(text).code; } catch {}
-      console.log(`[ed] ${path} -> HTTP ${r.status}, code ${code} (X-Gtk ${gtk ? 'oui' : 'non'}, Cookie ${cookie ? 'oui' : 'non'}, X-Token ${token ? 'oui' : 'non'}, ${(r.headers.getSetCookie?.() ?? []).length} cookie(s) reçu(s))`);
+      console.log(`[ed] ${path} -> HTTP ${r.status}, code ${code} (X-Gtk ${gtk ? 'oui' : 'non'}, Cookie ${cookie ? 'oui' : 'non'}, X-Token ${token ? 'oui' : 'non'}, 2FA-Token ${twofa ? 'oui' : 'non'}, ${(r.headers.getSetCookie?.() ?? []).length} cookie(s) reçu(s))`);
       const out = { 'Content-Type': 'application/json; charset=utf-8' };
       // Cookies renvoyés par EcoleDirecte (ex. session après le login) : transmis au client,
       // qui les renverra aux appels suivants, comme le ferait un navigateur.
@@ -88,6 +90,8 @@ export function edProxy() {
       if (setCookies.length) out['X-Ed-Set-Cookie'] = encodeURIComponent(JSON.stringify(setCookies));
       const newToken = r.headers.get('x-token');
       if (newToken) out['X-Token'] = newToken;
+      const newTwofa = r.headers.get('2fa-token');
+      if (newTwofa) out['X-Ed-2fa-Token'] = newTwofa;
       res.writeHead(r.status, out);
       res.end(text);
     } catch (e) {
