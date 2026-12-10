@@ -108,14 +108,18 @@ export class EDClient {
     this.mergeCookies(String(j.cookie ?? '').split('; '));
   }
 
-  call<T = any>(path: string, query: string, body: object = {}): Promise<EDResponse<T>> {
-    const run = () => this.rawCall<T>(path, query, body);
+  /**
+   * `auth` = étape de connexion (login / double authentification) : on n'utilise alors que les jetons
+   * renvoyés par la réponse précédente (aucun si elle n'en a pas renvoyé), comme le client officiel.
+   */
+  call<T = any>(path: string, query: string, body: object = {}, auth = false): Promise<EDResponse<T>> {
+    const run = () => this.rawCall<T>(path, query, body, auth);
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => undefined);
     return p;
   }
 
-  private async rawCall<T>(path: string, query: string, body: object): Promise<EDResponse<T>> {
+  private async rawCall<T>(path: string, query: string, body: object, auth: boolean): Promise<EDResponse<T>> {
     const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
     if (this.token) headers['X-Token'] = this.token;
     if (this.gtk) headers['X-Gtk'] = this.gtk;
@@ -137,16 +141,23 @@ export class EDClient {
       }
     }
     const headerTwofa = r.headers.get('x-ed-2fa-token');
-    if (headerTwofa) this.twofaToken = headerTwofa;
     const headerToken = r.headers.get('x-token');
-    if (headerToken) this.token = headerToken;
+    if (auth) {
+      this.twofaToken = headerTwofa ?? '';
+      this.token = headerToken ?? '';
+    } else {
+      if (headerTwofa) this.twofaToken = headerTwofa;
+      if (headerToken) this.token = headerToken;
+    }
     let json: EDResponse<T>;
     try {
       json = await r.json();
     } catch {
       throw new EDError(r.status, `Réponse invalide d'EcoleDirecte (HTTP ${r.status})`);
     }
-    if (json.token) this.token = json.token;
+    // Jeton dans le corps : toujours pris hors connexion ; pendant la connexion, seulement en secours
+    // quand le login réussit sans jeton dans les en-têtes.
+    if (json.token && (!auth || (json.code === 200 && !this.token))) this.token = json.token;
     return json;
   }
 
@@ -177,7 +188,7 @@ export class EDClient {
     };
     // Après la question de sécurité, cn/cv sont envoyés directement dans le corps.
     if (fa) Object.assign(body, { cn: fa.cn, cv: fa.cv });
-    const json = await this.call<{ accounts: Account[] }>('login.awp', '', body);
+    const json = await this.call<{ accounts: Account[] }>('login.awp', '', body, true);
     if (json.code === 250) return '2fa';
     const data = this.check(json);
     this.account = data.accounts?.[0];
@@ -186,7 +197,7 @@ export class EDClient {
   }
 
   async getQCM(): Promise<QCM> {
-    const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=get', {}));
+    const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=get', {}, true));
     return {
       question: b64decode(d.question),
       propositions: (d.propositions ?? []).map((raw: string) => ({ raw, label: b64decode(raw) })),
@@ -195,7 +206,7 @@ export class EDClient {
 
   /** `raw` = la proposition telle que reçue (base64). */
   async answerQCM(raw: string): Promise<DoubleAuthAnswer> {
-    const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=post', { choix: raw }));
+    const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=post', { choix: raw }, true));
     return { cn: d.cn, cv: d.cv };
   }
 
