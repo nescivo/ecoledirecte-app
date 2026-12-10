@@ -250,44 +250,30 @@ export default function MessagesView({ client }: { client: EDClient }) {
   );
 
   return (
-    <div className={`mail ${openKey ? 'has-open' : ''} ${multi ? 'with-folders' : ''}`}>
-      {multi && (
-        <nav className="folders" aria-label="Dossiers">
-          <p className="folders-title">Boîte de réception</p>
-          {folders.map((f) => {
-            const n = unreadIn(f.key);
-            return (
-              <button key={f.key} className={`folder ${box === f.key ? 'on' : ''} ${n ? 'has-unread' : ''}`} onClick={() => pickFolder(f.key)} aria-current={box === f.key ? 'true' : undefined}>
-                {f.key === 'all' ? <Icon name="inbox" size={18} /> : <i className="folder-dot" style={{ background: f.color ?? 'var(--muted)' }} />}
-                <span className="ellipsis">{f.label}</span>
-                {n > 0 && <span className="folder-count">{n}</span>}
-              </button>
-            );
-          })}
-        </nav>
-      )}
-
+    <div className={`mail ${openKey ? 'has-open' : ''}`}>
       <div className="mail-list" ref={listRef} onKeyDown={onKeyDown}>
         {multi && (
-          <label className="folder-select">
-            <span className="sr-only">Dossier</span>
-            <select value={box} onChange={(e) => pickFolder(e.target.value)}>
-              {folders.map((f) => {
-                const n = unreadIn(f.key);
-                return (
-                  <option key={f.key} value={f.key}>
-                    {f.label}
-                    {n ? ` (${n})` : ''}
-                  </option>
-                );
-              })}
-            </select>
-            <span className="folder-select-face" aria-hidden="true">
-              {current.color ? <i className="folder-dot" style={{ background: current.color }} /> : <Icon name="inbox" size={18} />}
-              <span className="ellipsis">{current.label}</span>
-              <Icon name="down" size={18} />
-            </span>
-          </label>
+          <div className="box-filter" role="tablist" aria-label="Boîte de réception">
+            {folders.map((f) => {
+              const n = unreadIn(f.key);
+              const on = box === f.key;
+              return (
+                <button
+                  key={f.key}
+                  role="tab"
+                  aria-selected={on}
+                  className={`box-chip ${on ? 'on' : ''}`}
+                  onClick={() => pickFolder(f.key)}
+                  style={{ ['--box' as string]: f.color ?? 'var(--accent)' }}
+                  title={n ? `${f.label} · ${n} non lu${n > 1 ? 's' : ''}` : f.label}
+                >
+                  {f.key !== 'all' && <i className="box-dot" />}
+                  <span>{f.key === 'all' ? 'Toutes' : f.label}</span>
+                  {n > 0 && <span className="box-count">{n}</span>}
+                </button>
+              );
+            })}
+          </div>
         )}
 
         {wide && searchSlot ? createPortal(searchBox, searchSlot) : searchBox}
