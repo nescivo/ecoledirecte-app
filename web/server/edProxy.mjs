@@ -48,6 +48,8 @@ export function edProxy() {
         const cookies = r.headers.getSetCookie?.() ?? [];
         const pairs = cookies.map((c) => c.split(';')[0]);
         const gtk = pairs.find((p) => p.startsWith('GTK='))?.slice(4) ?? '';
+        // Diagnostic (noms des cookies seulement, jamais leurs valeurs)
+        console.log(`[ed] gtk: HTTP ${r.status}, cookies reçus: ${pairs.map((p) => p.split('=')[0]).join(', ') || 'aucun'}, GTK ${gtk ? 'OK' : 'ABSENT'}`);
         return sendJson(res, 200, { gtk, cookie: pairs.join('; ') });
       }
 
@@ -75,6 +77,10 @@ export function edProxy() {
       const body = await readBody(req);
       const r = await fetch(`${ED_BASE}/${path}?${qs}`, { method: 'POST', headers, body });
       const text = await r.text();
+      // Diagnostic : chemin, code EcoleDirecte et présence des en-têtes (jamais de valeurs ni de contenu)
+      let code = '?';
+      try { code = JSON.parse(text).code; } catch {}
+      console.log(`[ed] ${path} -> HTTP ${r.status}, code ${code} (X-Gtk ${gtk ? 'oui' : 'non'}, Cookie ${cookie ? 'oui' : 'non'}, X-Token ${token ? 'oui' : 'non'})`);
       const out = { 'Content-Type': 'application/json; charset=utf-8' };
       const newToken = r.headers.get('x-token');
       if (newToken) out['X-Token'] = newToken;
