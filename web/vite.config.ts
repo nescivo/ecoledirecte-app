@@ -13,4 +13,8 @@ export default defineConfig({
       },
     },
   ],
+  server: {
+    // Autorise l'adresse fournie par GitHub Codespaces (*.app.github.dev)
+    allowedHosts: ['.app.github.dev'],
+  },
 });
