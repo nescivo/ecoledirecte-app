@@ -104,7 +104,9 @@ export class EDClient {
     const r = await fetch(`/api/ed/${path}${query ? `?${query}` : ''}`, {
       method: 'POST',
       headers,
-      body: 'data=' + encodeURIComponent(JSON.stringify(body)),
+      // Format utilisé par le site officiel et les bibliothèques communautaires :
+      // JSON brut, les valeurs sensibles étant encodées individuellement (voir login / answerQCM).
+      body: 'data=' + JSON.stringify(body),
     });
     const headerToken = r.headers.get('x-token');
     if (headerToken) this.token = headerToken;
@@ -134,7 +136,12 @@ export class EDClient {
   /** Renvoie "2fa" si EcoleDirecte demande la question de sécurité (code 250). */
   async login(identifiant: string, motdepasse: string, fa?: DoubleAuthAnswer): Promise<'ok' | '2fa'> {
     await this.ensureGtk();
-    const body: Record<string, unknown> = { identifiant, motdepasse, isRelogin: false, uuid: '' };
+    const body: Record<string, unknown> = {
+      identifiant: encodeURIComponent(identifiant),
+      motdepasse: encodeURIComponent(motdepasse),
+      isRelogin: false,
+      uuid: '',
+    };
     if (fa) body.fa = [fa];
     const json = await this.call<{ accounts: Account[] }>('login.awp', '', body);
     if (json.code === 250) return '2fa';
@@ -154,7 +161,7 @@ export class EDClient {
 
   /** `raw` = la proposition telle que reçue (base64). */
   async answerQCM(raw: string): Promise<DoubleAuthAnswer> {
-    const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=post', { choix: raw }));
+    const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=post', { choix: encodeURIComponent(raw) }));
     return { cn: d.cn, cv: d.cv };
   }
 
