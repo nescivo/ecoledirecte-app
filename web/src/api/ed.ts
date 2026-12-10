@@ -417,6 +417,16 @@ export class EDClient {
       return { ...d, box: box.key, html: b64decode(d.content) } as MessageDetail;
     });
   }
+
+  /**
+   * Texte brut d'un message, pour la recherche. Uniquement pour les messages déjà lus :
+   * récupérer un message non lu le marquerait comme lu chez EcoleDirecte.
+   */
+  async messageText(m: MessageResume): Promise<string | undefined> {
+    if (!m.read) return undefined;
+    const html = ((await this.message(m)).html ?? '').replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '$& ');
+    return new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+  }
 }
 
 export interface Mailbox {

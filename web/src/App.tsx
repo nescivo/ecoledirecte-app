@@ -302,7 +302,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
             </h1>
             {a.nomEtablissement && <span className="muted small">{a.nomEtablissement}</span>}
           </div>
-          {students.length > 0 && (
+          {students.length > 0 && tab !== 'messages' && (
             <div className={`seg kids ${students.length === 1 ? 'single' : ''}`} role="tablist" aria-label={students.length > 1 ? "Choisir l'enfant" : 'Élève'}>
               {students.map((s) => (
                 <button

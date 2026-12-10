@@ -12,6 +12,66 @@ const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), 
 const minutes = (s: string) => Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16));
 const HOUR_PX = 68;
 
+/** Numéro de semaine ISO (celui d'Outlook / des agendas pro en France). */
+function weekNumber(d: Date) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((+t - +y) / 86_400_000 + 1) / 7);
+}
+
+/** Mini-calendrier mensuel (comme le volet gauche d'Outlook) : un clic choisit la semaine. */
+function MiniCalendar({ selectedMonday, today, onPick }: { selectedMonday: Date; today: Date; onPick: (d: Date) => void }) {
+  const [month, setMonth] = useState(() => new Date(selectedMonday.getFullYear(), selectedMonday.getMonth(), 1));
+  const start = mondayOf(month);
+  const weeks = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, i) => addDays(start, w * 7 + i))).filter(
+    (wk, i) => i < 5 || wk[0].getMonth() === month.getMonth(),
+  );
+  const shift = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
+  const selKey = isoDay(selectedMonday);
+  return (
+    <div className="mini-cal card" role="dialog" aria-label="Choisir une semaine">
+      <div className="mini-cal-head">
+        <strong className="capitalize">{month.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</strong>
+        <div className="week-nav">
+          <button className="icon-btn" onClick={() => shift(-1)} aria-label="Mois précédent">
+            <Icon name="left" size={18} />
+          </button>
+          <button className="icon-btn" onClick={() => shift(1)} aria-label="Mois suivant">
+            <Icon name="right" size={18} />
+          </button>
+        </div>
+      </div>
+      <div className="mini-cal-grid">
+        <span className="mc-wk" />
+        {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => (
+          <span key={i} className="mc-dow">
+            {d}
+          </span>
+        ))}
+        {weeks.map((wk) => (
+          <div key={isoDay(wk[0])} className={`mc-week ${isoDay(wk[0]) === selKey ? 'on' : ''}`}>
+            <span className="mc-wk">{weekNumber(wk[0])}</span>
+            {wk.map((d) => (
+              <button
+                key={isoDay(d)}
+                className={`mc-day ${d.getMonth() !== month.getMonth() ? 'out' : ''} ${isoDay(d) === isoDay(today) ? 'today' : ''} ${d.getDay() % 6 === 0 ? 'we' : ''}`}
+                onClick={() => onPick(d)}
+                aria-label={d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+              >
+                {d.getDate()}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <button className="btn btn-ghost btn-sm mini-cal-today" onClick={() => onPick(today)}>
+        Revenir à aujourd'hui
+      </button>
+    </div>
+  );
+}
+
 function useNow() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -28,6 +88,20 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
   const sunday = addDays(monday, 6);
   const { data, error, loading } = useLoad(() => client.emploiDuTemps(eleve.id, monday, sunday), [eleve.id, monday.getTime()]);
   const now = useNow();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !pickerRef.current?.contains(e.target as Node)) setPickerOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [pickerOpen]);
 
   const parJour = new Map<string, Cours[]>();
   for (const c of data ?? []) {
@@ -73,20 +147,37 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
   return (
     <div className="stack">
       <div className="week-head">
+        <button className="btn btn-ghost btn-sm today-btn" onClick={goToday} disabled={isThisWeek && selected === isoDay(today)}>
+          Aujourd'hui
+        </button>
         <div className="week-nav">
-          <button className="icon-btn" onClick={() => moveWeek(-1)} aria-label="Semaine précédente">
+          <button className="icon-btn" onClick={() => moveWeek(-1)} aria-label="Semaine précédente" title="Semaine précédente">
             <Icon name="left" />
           </button>
-          <button className="icon-btn" onClick={() => moveWeek(1)} aria-label="Semaine suivante">
+          <button className="icon-btn" onClick={() => moveWeek(1)} aria-label="Semaine suivante" title="Semaine suivante">
             <Icon name="right" />
           </button>
         </div>
-        <strong className="week-label">{label}</strong>
-        {!isThisWeek && (
-          <button className="btn btn-ghost btn-sm" onClick={goToday}>
-            Aujourd'hui
+        <div className="picker-wrap" ref={pickerRef}>
+          <button className="week-label" onClick={() => setPickerOpen((o) => !o)} aria-expanded={pickerOpen} aria-haspopup="dialog">
+            {label}
+            <span className="week-num">Sem. {weekNumber(monday)}</span>
+            <Icon name="down" size={18} />
           </button>
-        )}
+          {pickerOpen && (
+            <MiniCalendar
+              selectedMonday={monday}
+              today={today}
+              onPick={(d) => {
+                const wd = d.getDay();
+                const target = wd === 0 ? addDays(d, 1) : wd === 6 ? addDays(d, 2) : d;
+                setMonday(mondayOf(target));
+                setSelected(isoDay(target));
+                setPickerOpen(false);
+              }}
+            />
+          )}
+        </div>
       </div>
 
       {/* Mobile : bandeau des jours + journée */}
@@ -115,7 +206,6 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
           ) : (
             <DayTimeline key={selected} courses={parJour.get(selected) ?? []} now={now} />
           )}
-          <p className="swipe-hint muted small">Balaye vers la gauche ou la droite pour changer de jour</p>
         </div>
       </div>
 
