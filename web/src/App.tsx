@@ -1,16 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { EDClient, type QCM, type Student } from './api/ed';
+import { Avatar, Icon, type IconName } from './ui';
+import HomeView from './views/Home';
 import NotesView from './views/Notes';
 import EdtView from './views/EmploiDuTemps';
 import DevoirsView from './views/Devoirs';
 import MessagesView from './views/Messages';
 
-type Tab = 'notes' | 'edt' | 'devoirs' | 'messages';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'notes', label: 'Notes' },
-  { id: 'edt', label: 'Emploi du temps' },
-  { id: 'devoirs', label: 'Devoirs' },
-  { id: 'messages', label: 'Messagerie' },
+export type Tab = 'home' | 'notes' | 'edt' | 'devoirs' | 'messages';
+const TABS: { id: Tab; label: string; short: string; icon: IconName }[] = [
+  { id: 'home', label: "Aujourd'hui", short: 'Accueil', icon: 'home' },
+  { id: 'notes', label: 'Notes', short: 'Notes', icon: 'chart' },
+  { id: 'edt', label: 'Emploi du temps', short: 'Agenda', icon: 'calendar' },
+  { id: 'devoirs', label: 'Devoirs', short: 'Devoirs', icon: 'book' },
+  { id: 'messages', label: 'Messagerie', short: 'Messages', icon: 'mail' },
 ];
 
 export default function App() {
@@ -29,15 +32,20 @@ export default function App() {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Connexion
+// ---------------------------------------------------------------------------
+
 function Login({ client, onDone }: { client: EDClient; onDone: () => void }) {
   const [id, setId] = useState('');
   const [pw, setPw] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [qcm, setQcm] = useState<QCM>();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | false>(false);
   const [error, setError] = useState('');
 
-  async function run(fn: () => Promise<void>) {
-    setBusy(true);
+  async function run(label: string, fn: () => Promise<void>) {
+    setBusy(label);
     setError('');
     try {
       await fn();
@@ -50,7 +58,7 @@ function Login({ client, onDone }: { client: EDClient; onDone: () => void }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    run(async () => {
+    run('login', async () => {
       const r = await client.login(id.trim(), pw);
       if (r === 'ok') onDone();
       else setQcm(await client.getQCM());
@@ -58,7 +66,7 @@ function Login({ client, onDone }: { client: EDClient; onDone: () => void }) {
   };
 
   const answer = (raw: string) =>
-    run(async () => {
+    run(raw, async () => {
       const fa = await client.answerQCM(raw);
       const r = await client.login(id.trim(), pw, fa);
       if (r === 'ok') onDone();
@@ -66,95 +74,190 @@ function Login({ client, onDone }: { client: EDClient; onDone: () => void }) {
     });
 
   return (
-    <main className="login">
-      <h1>Mon École</h1>
-      <p className="muted">Connexion avec ton compte EcoleDirecte (élève ou parent).</p>
-      {!qcm ? (
-        <form onSubmit={submit} className="card">
-          <label>
-            Identifiant
-            <input value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required />
-          </label>
-          <label>
-            Mot de passe
-            <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required />
-          </label>
-          <button disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
-        </form>
-      ) : (
-        <div className="card">
-          <p>
-            <strong>Question de sécurité</strong>
-          </p>
-          <p>{qcm.question}</p>
-          <div className="choices">
-            {qcm.propositions.map((p) => (
-              <button key={p.raw} disabled={busy} onClick={() => answer(p.raw)} className="secondary">
-                {p.label}
-              </button>
-            ))}
-          </div>
+    <div className="login-page">
+      <div className="mesh" aria-hidden="true" />
+      <main className="login-card glass">
+        <div className="brand">
+          <span className="brand-mark">
+            <Icon name="sparkle" size={22} />
+          </span>
+          <span>Mon École</span>
         </div>
-      )}
-      {error && <p className="error">{error}</p>}
-      <p className="muted small">
-        Application non officielle. Tes identifiants sont envoyés uniquement à EcoleDirecte et ne sont jamais enregistrés.
-      </p>
-    </main>
+
+        {!qcm ? (
+          <>
+            <h1>Bon retour 👋</h1>
+            <p className="muted">Connecte-toi avec ton compte EcoleDirecte, élève ou parent.</p>
+            <form onSubmit={submit} className="form">
+              <label className="field">
+                <span>Identifiant</span>
+                <input value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" autoCapitalize="none" required />
+              </label>
+              <label className="field">
+                <span>Mot de passe</span>
+                <span className="input-wrap">
+                  <input
+                    type={showPw ? 'text' : 'password'}
+                    value={pw}
+                    onChange={(e) => setPw(e.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => setShowPw((v) => !v)}
+                    aria-label={showPw ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  >
+                    <Icon name={showPw ? 'eyeOff' : 'eye'} size={18} />
+                  </button>
+                </span>
+              </label>
+              <button className="btn btn-primary btn-lg" disabled={!!busy}>
+                {busy ? <span className="spinner" /> : 'Se connecter'}
+              </button>
+            </form>
+          </>
+        ) : (
+          <>
+            <div className="step">
+              <Icon name="shield" size={18} /> Vérification · étape 2/2
+            </div>
+            <h1>Une petite question</h1>
+            <p className="muted">EcoleDirecte vérifie que c'est bien toi.</p>
+            <p className="qcm-question">{qcm.question}</p>
+            <div className="qcm-grid">
+              {qcm.propositions.map((p) => (
+                <button key={p.raw} disabled={!!busy} onClick={() => answer(p.raw)} className={`chip ${busy === p.raw ? 'is-loading' : ''}`}>
+                  {busy === p.raw ? <span className="spinner" /> : p.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {error && (
+          <div className="error-box" role="alert">
+            <Icon name="alert" />
+            <span>{error}</span>
+          </div>
+        )}
+        <p className="fineprint">
+          <Icon name="lock" size={14} /> Application non officielle. Tes identifiants vont directement à EcoleDirecte et ne
+          sont jamais enregistrés.
+        </p>
+      </main>
+    </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Coque de l'application
+// ---------------------------------------------------------------------------
 
 function Shell({ client, onLogout }: { client: EDClient; onLogout: () => void }) {
   const students = useMemo(() => client.students(), [client]);
   const [student, setStudent] = useState<Student | undefined>(students[0]);
-  const [tab, setTab] = useState<Tab>('notes');
+  const [tab, setTab] = useState<Tab>('home');
+  const [refreshKey, setRefreshKey] = useState(0);
   const a = client.account!;
+  const current = TABS.find((t) => t.id === tab)!;
+
+  const refresh = () => {
+    client.clearCache();
+    setRefreshKey((k) => k + 1);
+  };
+
+  const content = !student && tab !== 'messages' ? (
+    <p className="muted">Aucun élève rattaché à ce compte.</p>
+  ) : tab === 'home' ? (
+    <HomeView client={client} eleve={student!} go={setTab} />
+  ) : tab === 'notes' ? (
+    <NotesView client={client} eleve={student!} />
+  ) : tab === 'edt' ? (
+    <EdtView client={client} eleve={student!} />
+  ) : tab === 'devoirs' ? (
+    <DevoirsView client={client} eleve={student!} />
+  ) : (
+    <MessagesView client={client} />
+  );
 
   return (
-    <div className="app">
-      <header>
-        <div>
-          <strong>
-            {a.prenom} {a.nom}
-          </strong>
-          <span className="muted small"> · {client.isParent ? 'Parent' : 'Élève'}</span>
-          {a.nomEtablissement && <div className="muted small">{a.nomEtablissement}</div>}
+    <div className="shell">
+      {/* Barre latérale (ordinateur) */}
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-mark">
+            <Icon name="sparkle" size={20} />
+          </span>
+          <span>Mon École</span>
         </div>
-        <div className="row">
-          {client.isParent && students.length > 0 && (
-            <select value={student?.id} onChange={(e) => setStudent(students.find((s) => s.id === Number(e.target.value)))}>
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.prenom} {s.classe ? `(${s.classe})` : ''}
-                </option>
-              ))}
-            </select>
-          )}
-          <button className="secondary" onClick={onLogout}>
+        <nav className="side-nav" aria-label="Navigation principale">
+          {TABS.map((t) => (
+            <button key={t.id} className={`side-item ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
+              <Icon name={t.icon} />
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        <div className="side-footer">
+          <div className="account">
+            <Avatar name={`${a.prenom} ${a.nom}`} size={36} />
+            <div>
+              <strong>
+                {a.prenom} {a.nom}
+              </strong>
+              <div className="muted small">{client.isParent ? 'Compte parent' : 'Compte élève'}</div>
+            </div>
+          </div>
+          <button className="side-item" onClick={onLogout}>
+            <Icon name="logout" />
             Déconnexion
           </button>
         </div>
-      </header>
-      <nav>
+      </aside>
+
+      <div className="main-col">
+        <header className="topbar glass">
+          <div className="topbar-title">
+            <h1>{current.label}</h1>
+            {a.nomEtablissement && <span className="muted small">{a.nomEtablissement}</span>}
+          </div>
+          {client.isParent && students.length > 1 && (
+            <div className="seg kids" role="tablist" aria-label="Choisir l'enfant">
+              {students.map((s) => (
+                <button key={s.id} role="tab" aria-selected={s.id === student?.id} className={s.id === student?.id ? 'on' : ''} onClick={() => setStudent(s)}>
+                  <Avatar name={`${s.prenom} ${s.nom}`} size={22} />
+                  <span>{s.prenom}</span>
+                  {s.classe && <span className="kid-class">{s.classe}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="topbar-actions">
+            <button className="icon-btn" onClick={refresh} aria-label="Actualiser" title="Actualiser">
+              <Icon name="refresh" />
+            </button>
+            <button className="icon-btn only-mobile" onClick={onLogout} aria-label="Déconnexion" title="Déconnexion">
+              <Icon name="logout" />
+            </button>
+          </div>
+        </header>
+
+        <main className="content" key={`${tab}-${student?.id}-${refreshKey}`}>
+          {content}
+        </main>
+      </div>
+
+      {/* Barre d'onglets (mobile) */}
+      <nav className="tabbar glass" aria-label="Navigation principale">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
-            {t.label}
+          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
+            <Icon name={t.icon} size={22} />
+            <span>{t.short}</span>
           </button>
         ))}
       </nav>
-      <main>
-        {!student && tab !== 'messages' ? (
-          <p className="muted">Aucun élève rattaché à ce compte.</p>
-        ) : tab === 'notes' ? (
-          <NotesView client={client} eleve={student!} />
-        ) : tab === 'edt' ? (
-          <EdtView client={client} eleve={student!} />
-        ) : tab === 'devoirs' ? (
-          <DevoirsView client={client} eleve={student!} />
-        ) : (
-          <MessagesView client={client} />
-        )}
-      </main>
     </div>
   );
 }

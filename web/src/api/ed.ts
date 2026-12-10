@@ -99,6 +99,21 @@ export class EDClient {
   private queue: Promise<unknown> = Promise.resolve();
   account?: Account;
 
+  // Cache des requêtes de données : changer d'onglet est instantané, sans rappeler l'API.
+  private cache = new Map<string, Promise<unknown>>();
+  private memo<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    let p = this.cache.get(key) as Promise<T> | undefined;
+    if (!p) {
+      p = fn();
+      this.cache.set(key, p);
+      p.catch(() => this.cache.delete(key));
+    }
+    return p;
+  }
+  clearCache() {
+    this.cache.clear();
+  }
+
   private async ensureGtk() {
     if (this.gtk) return;
     const r = await fetch('/api/ed/gtk');
@@ -226,26 +241,26 @@ export class EDClient {
   // ----- données -----
 
   async notes(eleveId: number) {
-    return this.check(await this.call<NotesData>(`eleves/${eleveId}/notes.awp`, 'verbe=get', { anneeScolaire: '' }));
+    return this.memo(`notes:${eleveId}`, async () => this.check(await this.call<NotesData>(`eleves/${eleveId}/notes.awp`, 'verbe=get', { anneeScolaire: '' })));
   }
 
   async emploiDuTemps(eleveId: number, debut: Date, fin: Date) {
-    return this.check(
+    return this.memo(`edt:${eleveId}:${isoDate(debut)}:${isoDate(fin)}`, async () => this.check(
       await this.call<Cours[]>(`E/${eleveId}/emploidutemps.awp`, 'verbe=get', {
         dateDebut: isoDate(debut),
         dateFin: isoDate(fin),
         avecTrous: false,
       }),
-    );
+    ));
   }
 
   /** Devoirs à venir, indexés par date "YYYY-MM-DD". */
   async devoirs(eleveId: number) {
-    return this.check(await this.call<Record<string, DevoirResume[]>>(`Eleves/${eleveId}/cahierdetexte.awp`, 'verbe=get', {}));
+    return this.memo(`devoirs:${eleveId}`, async () => this.check(await this.call<Record<string, DevoirResume[]>>(`Eleves/${eleveId}/cahierdetexte.awp`, 'verbe=get', {})));
   }
 
   async devoirsDuJour(eleveId: number, date: string) {
-    return this.check(await this.call<DevoirsJour>(`Eleves/${eleveId}/cahierdetexte/${date}.awp`, 'verbe=get', {}));
+    return this.memo(`devoirs:${eleveId}:${date}`, async () => this.check(await this.call<DevoirsJour>(`Eleves/${eleveId}/cahierdetexte/${date}.awp`, 'verbe=get', {})));
   }
 
   /** Messagerie : compte élève → eleves/{id}, compte parent → familles/{id}. */
@@ -255,6 +270,10 @@ export class EDClient {
   }
 
   async messages() {
+    return this.memo('messages', () => this.fetchMessages());
+  }
+
+  private async fetchMessages() {
     const q = new URLSearchParams({
       verbe: 'get',
       typeRecuperation: 'received',
@@ -272,6 +291,10 @@ export class EDClient {
   }
 
   async message(id: number) {
+    return this.memo(`message:${id}`, () => this.fetchMessage(id));
+  }
+
+  private async fetchMessage(id: number) {
     const d = this.check(
       await this.call<any>(`${this.messagesBase()}/messages/${id}.awp`, 'verbe=get&mode=destinataire', {
         anneeMessages: schoolYear(),
@@ -293,6 +316,7 @@ export interface Note {
   noteSur: string;
   coef: string;
   date: string;
+  dateSaisie?: string;
   nonSignificatif: boolean;
   moyenneClasse?: string;
 }
