@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { MiniCalendar, mondayOf, weekNumber } from './EmploiDuTemps';
 import type { DevoirsJour, EDClient, Student } from '../api/ed';
 import { b64decode } from '../api/ed';
 import { useDevoirs } from '../hooks';
-import { SafeHtml } from '../util';
-import { Check, Empty, ErrorBox, Skeleton, isoDay, parseDate, relDay, shortDate } from '../ui';
+import { FileRow, SafeHtml, fileSize, useLoad } from '../util';
+import { Check, Empty, ErrorBox, Icon, Skeleton, isoDay, parseDate, relDay, shortDate } from '../ui';
 
 type Filter = 'todo' | 'all' | 'tests';
 
@@ -12,7 +13,26 @@ function inDays(date: string) {
   return n <= 1 ? '' : `dans ${n} jours`;
 }
 
-export default function DevoirsView({ client, eleve }: { client: EDClient; eleve: Student }) {
+type Mode = 'devoirs' | 'seances';
+
+export default function DevoirsPage({ client, eleve }: { client: EDClient; eleve: Student }) {
+  const [mode, setMode] = useState<Mode>('devoirs');
+  return (
+    <div className="stack">
+      <div className="list-tabs page-tabs" role="tablist">
+        <button role="tab" aria-selected={mode === 'devoirs'} className={mode === 'devoirs' ? 'on' : ''} onClick={() => setMode('devoirs')}>
+          Travail à faire
+        </button>
+        <button role="tab" aria-selected={mode === 'seances'} className={mode === 'seances' ? 'on' : ''} onClick={() => setMode('seances')}>
+          Contenu des séances
+        </button>
+      </div>
+      {mode === 'devoirs' ? <DevoirsView client={client} eleve={eleve} /> : <Seances client={client} eleve={eleve} />}
+    </div>
+  );
+}
+
+function DevoirsView({ client, eleve }: { client: EDClient; eleve: Student }) {
   const { data, error, loading, toggle, pending } = useDevoirs(client, eleve.id);
   const [details, setDetails] = useState<Record<string, DevoirsJour | { error: string }>>({});
   const [filter, setFilterRaw] = useState<Filter>('todo');
@@ -141,6 +161,13 @@ export default function DevoirsView({ client, eleve }: { client: EDClient; eleve
                       ) : (
                         !detail && <div className="skeleton hw-skel" />
                       )}
+                      {!!content?.aFaire?.documents?.length && (
+                        <div className="files">
+                          {content.aFaire.documents.map((f) => (
+                            <FileRow key={f.id} client={client} icon="paperclip" file={{ id: f.id, kind: 'FICHIER_CDT', name: f.libelle }} meta={fileSize(f.taille)} />
+                          ))}
+                        </div>
+                      )}
                       <span className="muted small">
                         Donné le {shortDate(d.donneLe)}
                         {content?.nomProf ? ` · ${content.nomProf}` : ''}
@@ -154,5 +181,123 @@ export default function DevoirsView({ client, eleve }: { client: EDClient; eleve
         );
       })}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Contenu des séances (ce qui a été fait en classe), semaine par semaine
+// ---------------------------------------------------------------------------
+
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const fmt = (d: Date) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+
+function Seances({ client, eleve }: { client: EDClient; eleve: Student }) {
+  const [monday, setMonday] = useState(() => mondayOf(new Date()));
+  const days = [0, 1, 2, 3, 4, 5].map((i) => isoDay(addDays(monday, i)));
+  const { data, error, loading } = useLoad(() => client.seances(eleve.id, days), [client, eleve.id, days[0]]);
+  const thisWeek = +monday === +mondayOf(new Date());
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !pickerRef.current?.contains(e.target as Node)) setPickerOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [pickerOpen]);
+
+  const entries = days
+    .map((date) => ({
+      date,
+      list: (data?.[date]?.matieres ?? [])
+        .map((m) => ({ m, seance: m.contenuDeSeance?.contenu || m.contenuDeSeance?.documents?.length ? m.contenuDeSeance : m.aFaire?.contenuDeSeance }))
+        .filter((x) => x.seance && (x.seance.contenu || x.seance.documents?.length)),
+    }))
+    .filter((d) => d.list.length);
+
+  return (
+    <>
+      <div className="week-head">
+        <button className="btn btn-ghost btn-sm today-btn" disabled={thisWeek} onClick={() => setMonday(mondayOf(new Date()))}>
+          Cette semaine
+        </button>
+        <div className="week-nav">
+          <button className="icon-btn" onClick={() => setMonday(addDays(monday, -7))} aria-label="Semaine précédente" title="Semaine précédente">
+            <Icon name="left" />
+          </button>
+          <button className="icon-btn" onClick={() => setMonday(addDays(monday, 7))} aria-label="Semaine suivante" title="Semaine suivante">
+            <Icon name="right" />
+          </button>
+        </div>
+        <div className="picker-wrap" ref={pickerRef}>
+          <button className="week-label" onClick={() => setPickerOpen((o) => !o)} aria-expanded={pickerOpen} aria-haspopup="dialog">
+            {fmt(monday)} – {fmt(addDays(monday, 4))} {addDays(monday, 4).getFullYear()}
+            <span className="week-num">Sem. {weekNumber(monday)}</span>
+            <Icon name="down" size={18} />
+          </button>
+          {pickerOpen && (
+            <MiniCalendar
+              selectedMonday={monday}
+              today={new Date()}
+              onPick={(d) => {
+                setMonday(mondayOf(d.getDay() === 0 ? addDays(d, 1) : d));
+                setPickerOpen(false);
+              }}
+            />
+          )}
+        </div>
+      </div>
+
+      {loading ? (
+        <>
+          <Skeleton rows={3} />
+          <Skeleton rows={3} />
+        </>
+      ) : error ? (
+        <ErrorBox message={error} />
+      ) : !entries.length ? (
+        <Empty icon="book" title="Aucun contenu de séance" text="Les enseignants n’ont rien renseigné pour cette semaine." />
+      ) : (
+        entries.map(({ date, list }) => (
+          <section key={date} className="day-group">
+            <h4 className="day-title">
+              <span className="capitalize">{relDay(date)}</span>
+              <span className="muted small">
+                {list.length} séance{list.length > 1 ? 's' : ''}
+              </span>
+            </h4>
+            <div className="card hw-card">
+              {list.map(({ m, seance }) => (
+                <div key={m.id} className="hw-item">
+                  <div className="hw-body">
+                    <div className="hw-top">
+                      <strong>{m.matiere}</strong>
+                      {m.nomProf && <span className="muted small">{m.nomProf}</span>}
+                    </div>
+                    {seance!.contenu && (
+                      <div className="hw-content">
+                        <SafeHtml html={b64decode(seance!.contenu)} />
+                      </div>
+                    )}
+                    {!!seance!.documents?.length && (
+                      <div className="files">
+                        {seance!.documents.map((f) => (
+                          <FileRow key={f.id} client={client} icon="paperclip" file={{ id: f.id, kind: 'FICHIER_CDT', name: f.libelle }} meta={fileSize(f.taille)} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))
+      )}
+    </>
   );
 }

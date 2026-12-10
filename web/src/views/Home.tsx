@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Cours, EDClient, Inbox, Note, NotesData, Student } from '../api/ed';
 import type { Tab } from '../App';
 import { boxInfo, kidColor, useDevoirs } from '../hooks';
-import { useLoad } from '../util';
+import { SafeHtml, useLoad } from '../util';
 import { Avatar, Check, Icon, Skeleton, Tag, fmtAvg, isoDay, num, parseDate, relDay, shortDate, tier, type IconName } from '../ui';
 import { currentPeriode, noteOn20 } from './Notes';
 
@@ -58,6 +58,8 @@ export default function HomeView({ client, eleve, go }: { client: EDClient; elev
         </div>
       </section>
 
+      <SchoolInfo client={client} eleveId={eleve.id} />
+
       <div className="bento">
         <Today data={edt.data} loading={edt.loading} error={edt.error} now={now} onOpen={() => go('edt')} />
         <AverageTile data={notes.data} loading={notes.loading} error={notes.error} onOpen={() => go('notes')} />
@@ -66,6 +68,45 @@ export default function HomeView({ client, eleve, go }: { client: EDClient; elev
         <InboxTile client={client} data={messages.data} loading={messages.loading} error={messages.error} onOpen={() => go('messages')} />
       </div>
     </div>
+  );
+}
+
+// ---------- informations de l'établissement (post-it) ----------
+
+/** "09/12/2026" ou "2026-12-09" → "9 déc." */
+function frDate(s: string) {
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  return shortDate(m ? `${m[3]}-${m[2]}-${m[1]}` : s.slice(0, 10));
+}
+
+function SchoolInfo({ client, eleveId }: { client: EDClient; eleveId: number }) {
+  const { data } = useLoad(() => client.infos(eleveId).catch(() => []), [client, eleveId]);
+  const [open, setOpen] = useState(false);
+  if (!data?.length) return null;
+  const list = open ? data : data.slice(0, 1);
+  return (
+    <section className="card info-card" aria-label="Informations de l'établissement">
+      <div className="tile-head">
+        <span className="tile-title">
+          <Icon name="info" size={16} /> Informations de l’établissement
+        </span>
+        {data.length > 1 && (
+          <button className="tile-link" onClick={() => setOpen(!open)}>
+            {open ? 'Réduire' : `Tout afficher (${data.length})`}
+          </button>
+        )}
+      </div>
+      {list.map((p) => (
+        <div key={p.id} className="info-item">
+          <SafeHtml html={p.html} />
+          {(p.auteur || p.debut) && (
+            <span className="muted small">
+              {[p.auteur, p.debut && `publié le ${frDate(p.debut)}`].filter(Boolean).join(' · ')}
+            </span>
+          )}
+        </div>
+      ))}
+    </section>
   );
 }
 

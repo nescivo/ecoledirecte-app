@@ -7,8 +7,19 @@ import {
   isoDate,
   schoolYear,
   type Account,
+  type CloudNode,
+  type Correspondance,
   type Cours,
   type DevoirResume,
+  type DocumentsData,
+  type EDDocument,
+  type EspaceTravail,
+  type FileRef,
+  type Formulaire,
+  type Manuel,
+  type MenuSemaine,
+  type PostIt,
+  type VieScolaireData,
   type DevoirsJour,
   type Inbox,
   type MessageDetail,
@@ -266,21 +277,191 @@ function genDevoirs(child: Child, today: Date): Record<string, DemoHomework[]> {
   return out;
 }
 
-const MESSAGES: { box: 'F' | 'E1001' | 'E1002'; from: string; subject: string; daysAgo: number; hour: string; read: boolean; body: string }[] = [
-  { box: 'E1001', from: 'Mme Lefèvre', subject: 'Sortie au musée jeudi prochain', daysAgo: 0, hour: '08:12', read: false, body: '<p>Bonjour Léo,</p><p>La classe de 4e B se rendra au musée des Beaux-Arts <strong>jeudi prochain</strong>. Départ à 8 h 30 devant le collège, retour vers 16 h.</p><p>Pense à rapporter l’autorisation signée avant lundi et à prévoir un pique-nique.</p><p>Mme Lefèvre</p>' },
+const MESSAGES: { box: 'F' | 'E1001' | 'E1002'; from: string; subject: string; daysAgo: number; hour: string; read: boolean; body: string; files?: { id: number; libelle: string }[] }[] = [
+  { box: 'E1001', from: 'Mme Lefèvre', subject: 'Sortie au musée jeudi prochain', daysAgo: 0, hour: '08:12', read: false, body: '<p>Bonjour Léo,</p><p>La classe de 4e B se rendra au musée des Beaux-Arts <strong>jeudi prochain</strong>. Départ à 8 h 30 devant le collège, retour vers 16 h.</p><p>Pense à rapporter l’autorisation signée avant lundi et à prévoir un pique-nique.</p><p>Mme Lefèvre</p>', files: [{ id: 9101, libelle: 'Autorisation de sortie — musée.pdf' }] },
   { box: 'F', from: 'Vie scolaire', subject: 'Réunion parents-professeurs', daysAgo: 1, hour: '17:02', read: false, body: '<p>Madame, Monsieur,</p><p>Les rencontres parents-professeurs auront lieu <strong>mardi et jeudi prochains</strong>, de 16 h 30 à 19 h 30. Les créneaux sont à réserver dans l’espace « Rendez-vous ».</p><p>La Vie scolaire</p>' },
   { box: 'E1002', from: 'Mme Moreau', subject: 'Matériel pour l’atelier peinture', daysAgo: 1, hour: '12:40', read: false, body: '<p>Bonjour Zoé,</p><p>Pour l’atelier de mercredi, apporte une blouse ou un vieux tee-shirt, ainsi que tes pinceaux.</p><p>Mme Moreau</p>' },
   { box: 'E1001', from: 'M. Martin', subject: 'Calculatrice obligatoire demain', daysAgo: 2, hour: '19:45', read: true, body: '<p>Bonsoir,</p><p>La calculatrice sera indispensable pour le contrôle de demain. Pensez à vérifier les piles !</p><p>M. Martin</p>' },
   { box: 'F', from: 'Administration', subject: 'Photos de classe', daysAgo: 4, hour: '10:40', read: true, body: '<p>Bonjour,</p><p>Les photos de classe seront prises la semaine prochaine. Les bons de commande seront remis aux élèves.</p><p>L’administration</p>' },
   { box: 'E1002', from: 'Mrs Clarke', subject: 'Well done on your presentation!', daysAgo: 5, hour: '16:15', read: true, body: '<p>Dear Zoé,</p><p>Your presentation about your favourite animal was excellent. Keep up the good work!</p><p>Mrs Clarke</p>' },
   { box: 'F', from: 'M. Garnier', subject: 'Résultats du cross du collège', daysAgo: 7, hour: '15:21', read: true, body: '<p>Bravo à tous les participants du cross !</p><p>Le classement complet est affiché dans le hall. Les trois premiers de chaque catégorie sont qualifiés pour l’épreuve départementale.</p><p>M. Garnier</p>' },
-  { box: 'F', from: 'Intendance', subject: 'Menus de la cantine du mois', daysAgo: 9, hour: '09:00', read: true, body: '<p>Bonjour,</p><p>Les menus du mois sont disponibles. Un repas à thème « saveurs d’Italie » est prévu en fin de mois.</p><p>Le service de restauration</p>' },
+  { box: 'F', from: 'Intendance', subject: 'Menus de la cantine du mois', daysAgo: 9, hour: '09:00', read: true, body: '<p>Bonjour,</p><p>Les menus du mois sont disponibles. Un repas à thème « saveurs d’Italie » est prévu en fin de mois.</p><p>Le service de restauration</p>', files: [{ id: 9102, libelle: 'Menus du mois.pdf' }] },
   { box: 'E1001', from: 'Mme Roy', subject: 'Groupes pour les exposés', daysAgo: 11, hour: '18:20', read: true, body: '<p>Bonjour,</p><p>Tu es dans le groupe 3 avec Inès et Hugo. Sujet : <em>la révolution industrielle en France</em>. Passage dans trois semaines.</p><p>Mme Roy</p>' },
   { box: 'F', from: 'Mrs Clarke', subject: 'Échange linguistique : réunion d’information', daysAgo: 12, hour: '12:30', read: true, body: '<p>Dear parents,</p><p>Une réunion d’information sur l’échange avec notre collège partenaire en Angleterre aura lieu vendredi à 18 h en salle polyvalente.</p><p>Best regards,<br>Mrs Clarke</p>' },
   { box: 'E1002', from: 'Vie scolaire', subject: 'Carnet de liaison oublié', daysAgo: 14, hour: '08:35', read: true, body: '<p>Bonjour Zoé,</p><p>Ton carnet de liaison a été retrouvé au CDI. Tu peux venir le chercher au bureau de la Vie scolaire.</p>' },
-  { box: 'F', from: 'Infirmerie', subject: 'Campagne de vaccination', daysAgo: 15, hour: '11:05', read: true, body: '<p>Madame, Monsieur,</p><p>Une campagne de vaccination facultative est organisée au collège. Le formulaire de consentement est à rapporter avant la fin du mois.</p><p>L’infirmière scolaire</p>' },
+  { box: 'F', from: 'Infirmerie', subject: 'Campagne de vaccination', daysAgo: 15, hour: '11:05', read: true, body: '<p>Madame, Monsieur,</p><p>Une campagne de vaccination facultative est organisée au collège. Le formulaire de consentement est à rapporter avant la fin du mois.</p><p>L’infirmière scolaire</p>', files: [{ id: 9103, libelle: 'Formulaire de consentement.pdf' }] },
   { box: 'F', from: 'Principal', subject: 'Bienvenue à tous', daysAgo: 30, hour: '08:00', read: true, body: '<p>Madame, Monsieur,</p><p>Toute l’équipe du collège vous souhaite une excellente année scolaire. Consultez régulièrement cet espace pour suivre la scolarité de votre enfant.</p><p>Le principal</p>' },
 ];
+
+// ---------- contenu des séances ----------
+
+const SEANCES: Record<string, string[]> = {
+  FRANC: ['Lecture analytique de l’extrait {n} du roman : relevé des procédés d’écriture.', 'Leçon : les propositions subordonnées relatives, exercices d’application.', 'Correction de la rédaction et méthode du paragraphe argumenté.'],
+  MATHS: ['Chapitre {n} — calcul littéral : développer et factoriser. Exercices {m} et {q} faits en classe.', 'Activité d’introduction aux fonctions, puis trace écrite.', 'Correction du devoir maison et rappels sur le théorème de Pythagore.'],
+  HG: ['La Révolution française : les grandes étapes (1789-1799). Frise chronologique.', 'Croquis : les espaces productifs en France, légende à compléter.', 'Étude de document : la Déclaration des droits de l’homme et du citoyen.'],
+  ANG: ['Unit {n}: past simple vs present perfect. Oral practice in pairs.', 'Listening: a trip to London. Vocabulary of transport.', 'Reading comprehension and new vocabulary list.'],
+  ESP: ['Unidad {n}: la rutina diaria. Verbos reflexivos.', 'Compréhension orale : une vidéo sur Madrid.', 'Expression orale : se présenter et présenter sa famille.'],
+  SVT: ['La cellule : observation au microscope et schéma légendé.', 'Bilan du chapitre {n} : la nutrition des organes.', 'TP : mise en évidence de la respiration des levures.'],
+  PC: ['Circuits électriques : montage en série et en dérivation (TP).', 'La loi d’Ohm : mesures et tracé de la caractéristique.', 'Les atomes et les molécules : modèles moléculaires.'],
+  TECH: ['Projet : conception du prototype, répartition des tâches.', 'Algorithmique : boucles et conditions sur Scratch.'],
+  EPS: ['Demi-fond : travail d’allure, 3 × 6 minutes.', 'Badminton : service et déplacements.'],
+  ARTS: ['Production plastique : la couleur et la lumière.', 'Analyse d’œuvre : les impressionnistes.'],
+  MUS: ['Apprentissage du chant (couplet 1).', 'Écoute commentée : la musique baroque.'],
+};
+
+function genSeances(child: Child, date: Date): DevoirsJour['matieres'] {
+  const slots = child.week[date.getDay()];
+  if (!slots) return [];
+  const day = isoDate(date);
+  const r = rng(hash(`seance-${day}`) ^ child.id);
+  const seen = new Set<string>();
+  return slots
+    .filter(([, , code]) => (seen.has(code) ? false : (seen.add(code), true)))
+    .filter(() => r() < 0.8)
+    .map(([, , code], i) => {
+      const sub = SUB[code];
+      const withDoc = r() < 0.3;
+      return {
+        id: child.id * 10000 + Number(day.replace(/-/g, '').slice(4)) * 10 + i,
+        matiere: sub.libelle,
+        codeMatiere: code,
+        nomProf: sub.prof,
+        contenuDeSeance: {
+          contenu: b64encode(`<p>${fill(pick(r, SEANCES[code] ?? ['Cours et exercices.']), r)}</p>`),
+          documents: withDoc ? [{ id: 70000 + Math.floor(r() * 9999), libelle: `${sub.libelle} — trace écrite.pdf`, taille: 90_000 + Math.floor(r() * 400_000) }] : [],
+        },
+      };
+    });
+}
+
+// ---------- vie scolaire ----------
+
+function genVieScolaire(child: Child, today: Date): VieScolaireData {
+  const d = (n: number) => isoDate(addDays(today, -n));
+  const disp = (n: number) => addDays(today, -n).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  if (child.id === 1001)
+    return {
+      absencesRetards: [
+        { id: 1, typeElement: 'Absence', date: d(3), displayDate: `le ${disp(3)} de 08:00 à 12:15`, libelle: '1 demi-journée', motif: '', justifie: false, justifieEd: true },
+        { id: 2, typeElement: 'Retard', date: d(8), displayDate: `le ${disp(8)} à 08:12`, libelle: '12 minutes', motif: 'Transport', justifie: true },
+        { id: 3, typeElement: 'Absence', date: d(24), displayDate: `du ${disp(25)} au ${disp(24)}`, libelle: '4 demi-journées', motif: 'Maladie', justifie: true },
+        { id: 4, typeElement: 'Retard', date: d(40), displayDate: `le ${disp(40)} à 13:52`, libelle: '7 minutes', motif: '', justifie: false },
+        { id: 5, typeElement: 'Retard', date: d(55), displayDate: `le ${disp(55)} à 08:05`, libelle: '5 minutes', motif: 'Rendez-vous médical', justifie: true },
+      ],
+      sanctionsEncouragements: [
+        { id: 11, typeElement: 'Punition', date: d(12), libelle: 'Retenue', motif: 'Travail non fait à plusieurs reprises', par: 'M. Martin', aFaire: 'Exercices de calcul littéral', dateDeroulement: `${disp(9)} de 15:45 à 16:45` },
+        { id: 12, typeElement: 'Encouragement', date: d(30), libelle: 'Félicitations', motif: 'Excellent projet en technologie', par: 'M. Bernard' },
+      ],
+      parametrage: { sanctionsVisible: true, encouragementsVisible: true, justificationEnLigne: true },
+    };
+  return {
+    absencesRetards: [
+      { id: 21, typeElement: 'Absence', date: d(16), displayDate: `le ${disp(16)} de 13:45 à 15:45`, libelle: '1 demi-journée', motif: 'Rendez-vous médical', justifie: true },
+      { id: 22, typeElement: 'Retard', date: d(35), displayDate: `le ${disp(35)} à 08:09`, libelle: '9 minutes', motif: '', justifie: true },
+    ],
+    sanctionsEncouragements: [
+      { id: 31, typeElement: 'Encouragement', date: d(6), libelle: 'Encouragements', motif: 'Très bonne participation à l’oral', par: 'Mrs Clarke' },
+      { id: 32, typeElement: 'Encouragement', date: d(45), libelle: 'Tableau d’honneur', motif: 'Travail sérieux et régulier', par: 'Conseil de classe' },
+    ],
+    parametrage: { sanctionsVisible: true, encouragementsVisible: true, justificationEnLigne: true },
+  };
+}
+
+// ---------- documents ----------
+
+function genDocuments(archive: string, today: Date): DocumentsData {
+  const year = archive || schoolYear(today);
+  const [y1, y2] = year.split('-').map(Number);
+  const iso = (y: number, m: number, day: number) => isoDate(new Date(y, m, day));
+  let id = 3000 + y1 * 10 - 20000;
+  const doc = (libelle: string, date: string, idEleve?: number, extra: Partial<EDDocument> = {}): EDDocument => ({ id: id++, libelle, date, idEleve, type: 'Doc', ...extra });
+  const out: DocumentsData = { notes: [], viescolaire: [], administratifs: [], factures: [], inscriptions: [] };
+  for (const c of CHILDREN) {
+    out.viescolaire.push(doc(`Certificat de scolarité ${year} — ${c.prenom}`, iso(y1, 8, 5), c.id));
+    if (archive) {
+      out.notes.push(doc(`Bulletin du 1er trimestre — ${c.prenom}`, iso(y1, 11, 20), c.id, { type: 'Note' }));
+      out.notes.push(doc(`Bulletin du 2e trimestre — ${c.prenom}`, iso(y2, 2, 28), c.id, { type: 'Note' }));
+      out.notes.push(doc(`Bulletin du 3e trimestre — ${c.prenom}`, iso(y2, 5, 30), c.id, { type: 'Note' }));
+    } else {
+      out.notes.push(doc(`Relevé de notes intermédiaire — ${c.prenom}`, isoDate(addDays(today, -20)), c.id, { type: 'Note' }));
+    }
+  }
+  out.administratifs.push(doc('Règlement intérieur', iso(y1, 8, 2)), doc('Calendrier des conseils de classe', iso(y1, 9, 1)));
+  if (!archive) out.administratifs.push(doc('Autorisation de sortie — musée des Beaux-Arts', isoDate(addDays(today, -1)), 1001, { signatureDemandee: true }));
+  const months = archive ? [8, 9, 10, 11, 0, 1, 2, 3, 4, 5] : [8, 9, 10].filter((m) => new Date(y1, m + 1, 5) <= today);
+  for (const m of months) {
+    const y = m >= 8 ? y1 : y2;
+    out.factures.push(doc(`Facture restauration — ${new Date(y, m, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}`, iso(m === 11 ? y + 1 : y, (m + 1) % 12, 5)));
+  }
+  return out;
+}
+
+// ---------- fichiers PDF de démonstration ----------
+
+/** Petit PDF valide (une page de texte), pour que les téléchargements de la démo fonctionnent. */
+function demoPdf(title: string, lines: string[]): Blob {
+  const ascii = (t: string) =>
+    t
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[’‘]/g, "'")
+      .replace(/[—–]/g, '-')
+      .replace(/[^\x20-\x7e]/g, '')
+      .replace(/([\\()])/g, '\\$1');
+  const text = [`BT /F1 20 Tf 60 770 Td (${ascii(title)}) Tj ET`, ...lines.map((l, i) => `BT /F1 12 Tf 60 ${730 - i * 20} Td (${ascii(l)}) Tj ET`)].join('\n');
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objs.forEach((o, i) => {
+    offsets.push(pdf.length);
+    pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new Blob([pdf], { type: 'application/pdf' });
+}
+
+// ---------- cloud ----------
+
+const CLOUD: Record<number, CloudNode> = {
+  1001: {
+    type: 'folder',
+    libelle: '/',
+    id: '\\DEMO\\E\\1001',
+    children: [
+      { type: 'folder', libelle: 'Projet technologie', id: '\\DEMO\\E\\1001\\Projet technologie', date: '2026-11-28 17:40:00', children: [
+        { type: 'file', libelle: 'Cahier des charges.pdf', id: '\\DEMO\\E\\1001\\Projet technologie\\Cahier des charges.pdf', date: '2026-11-20 18:02:00', taille: 245_760 },
+        { type: 'file', libelle: 'Planning du projet.pdf', id: '\\DEMO\\E\\1001\\Projet technologie\\Planning du projet.pdf', date: '2026-11-28 17:40:00', taille: 98_304 },
+      ] },
+      { type: 'folder', libelle: 'Exposé histoire', id: '\\DEMO\\E\\1001\\Exposé histoire', date: '2026-12-02 19:15:00', children: [
+        { type: 'file', libelle: 'Plan de l’exposé.pdf', id: '\\DEMO\\E\\1001\\Exposé histoire\\Plan.pdf', date: '2026-12-02 19:15:00', taille: 61_440 },
+      ] },
+      { type: 'file', libelle: 'Fiche de révision — fractions.pdf', id: '\\DEMO\\E\\1001\\Fiche fractions.pdf', date: '2026-10-14 20:11:00', taille: 143_360 },
+    ],
+  },
+  1002: {
+    type: 'folder',
+    libelle: '/',
+    id: '\\DEMO\\E\\1002',
+    children: [{ type: 'file', libelle: 'Poème — Liberté.pdf', id: '\\DEMO\\E\\1002\\Poeme.pdf', date: '2026-11-18 18:30:00', taille: 52_224 }],
+  },
+};
+
+function findNode(n: CloudNode, id: string): CloudNode | undefined {
+  if (n.id === id) return n;
+  for (const c of n.children ?? []) {
+    const f = findNode(c, id);
+    if (f) return f;
+  }
+  return undefined;
+}
 
 // ---------- client démo ----------
 
@@ -356,18 +537,34 @@ export class DemoClient extends EDClient {
 
   async devoirsDuJour(eleveId: number, date: string): Promise<DevoirsJour> {
     await wait();
+    return this.dayData(eleveId, date);
+  }
+
+  async seances(eleveId: number, days: string[]) {
+    await wait(300);
+    return Object.fromEntries(days.map((d) => [d, this.dayData(eleveId, d)]));
+  }
+
+  private dayData(eleveId: number, date: string): DevoirsJour {
     const all = this.withOverrides(genDevoirs(this.child(eleveId), new Date(this.today.getFullYear(), this.today.getMonth(), this.today.getDate())));
-    return {
-      date,
-      matieres: (all[date] ?? []).map((d) => ({
-        id: d.idDevoir,
-        matiere: d.matiere,
-        codeMatiere: d.codeMatiere,
-        nomProf: SUB[d.codeMatiere].prof,
-        interrogation: d.interrogation,
-        aFaire: { idDevoir: d.idDevoir, contenu: b64encode(d.contenu), effectue: d.effectue, donneLe: d.donneLe },
-      })),
-    };
+    const day = new Date(`${date}T12:00:00`);
+    const seances = day <= this.today ? genSeances(this.child(eleveId), day) : [];
+    const devoirs = (all[date] ?? []).map((d) => ({
+      id: d.idDevoir,
+      matiere: d.matiere,
+      codeMatiere: d.codeMatiere,
+      nomProf: SUB[d.codeMatiere].prof,
+      interrogation: d.interrogation,
+      aFaire: {
+        idDevoir: d.idDevoir,
+        contenu: b64encode(d.contenu),
+        effectue: d.effectue,
+        donneLe: d.donneLe,
+        // Une fiche jointe pour certains devoirs
+        documents: d.idDevoir % 3 === 0 ? [{ id: 80000 + d.idDevoir, libelle: `Fiche — ${d.matiere}.pdf`, taille: 120_000 + (d.idDevoir % 7) * 31_000 }] : [],
+      },
+    }));
+    return { date, matieres: [...devoirs, ...seances] };
   }
 
   // Devoirs cochés/décochés pendant la démo (conservés dans l'onglet).
@@ -398,7 +595,7 @@ export class DemoClient extends EDClient {
     return MESSAGES.map((m, i) => {
       const d = addDays(this.today, -m.daysAgo);
       const id = 500 + i;
-      return { id, box: m.box, subject: m.subject, date: `${isoDate(d)} ${m.hour}`, read: m.read || this.readIds.has(id), from: { name: m.from }, body: m.body };
+      return { id, box: m.box, subject: m.subject, date: `${isoDate(d)} ${m.hour}`, read: m.read || this.readIds.has(id), from: { name: m.from }, body: m.body, files: m.files ?? [] };
     });
   }
 
@@ -418,5 +615,93 @@ export class DemoClient extends EDClient {
     m.read = true;
     const { body, ...rest } = x;
     return { ...rest, read: true, html: body };
+  }
+
+  // ----- nouvelles rubriques -----
+
+  moduleEnabled() {
+    return true;
+  }
+
+  async vieScolaire(eleveId: number) {
+    await wait();
+    return genVieScolaire(this.child(eleveId), this.today);
+  }
+
+  async carnet(eleveId: number): Promise<Correspondance[]> {
+    await wait();
+    if (eleveId !== 1001) return [];
+    return [
+      { id: 1, date: isoDate(addDays(this.today, -6)), titre: 'Oubli de matériel', auteur: 'Mme Moreau', html: '<p>Léo a oublié son matériel d’arts plastiques pour la deuxième fois ce mois-ci.</p>' },
+    ];
+  }
+
+  async documents(archive = '') {
+    await wait();
+    return genDocuments(archive, this.today);
+  }
+
+  async download(f: FileRef): Promise<Blob> {
+    await wait(400);
+    return demoPdf(f.name.replace(/\.pdf$/i, ''), [
+      'Document de demonstration - Mon Ecole',
+      'Compte fictif : aucune donnee reelle.',
+      `Genere le ${this.today.toLocaleDateString('fr-FR')}.`,
+    ]);
+  }
+
+  async infos(): Promise<PostIt[]> {
+    await wait();
+    const fmt = (n: number) => addDays(this.today, n).toLocaleDateString('fr-FR');
+    return [
+      { id: 1, type: 'info', html: '<p><strong>Rencontres parents-professeurs</strong> : mardi et jeudi prochains, de 16 h 30 à 19 h 30. Les créneaux sont à réserver dans l’espace Rendez-vous d’EcoleDirecte.</p>', debut: fmt(-1), fin: fmt(8), auteur: 'Vie scolaire' },
+      { id: 2, type: 'info', html: '<p>Les cours se terminent le vendredi précédant les vacances à 16 h 30. Bonnes fêtes de fin d’année à toutes les familles.</p>', debut: fmt(-3), fin: fmt(10), auteur: 'Direction' },
+    ];
+  }
+
+  async manuels(eleveId: number): Promise<Manuel[]> {
+    await wait();
+    const c = this.child(eleveId);
+    const niveau = c.classe.split(' ')[0];
+    return [
+      { libelle: `Mathématiques ${niveau}`, editeur: 'Éditions Démo', disciplines: ['Mathématiques'] },
+      { libelle: `Français ${niveau} — Livre unique`, editeur: 'Éditions Démo', disciplines: ['Français'] },
+      { libelle: `Physique-Chimie cycle 4`, editeur: 'Éditions Démo', disciplines: ['Physique-Chimie'] },
+    ];
+  }
+
+  async formulaires(eleveId: number): Promise<Formulaire[]> {
+    await wait();
+    return [
+      { id: 1, titre: 'Sondage — sortie de fin d’année', intro: 'Merci d’indiquer la destination préférée pour la sortie de fin d’année.', cree: isoDate(addDays(this.today, -4)), fini: '', questions: 3 },
+      { id: 2, titre: `Fiche d’urgence ${schoolYear(this.today)}`, intro: 'Coordonnées des personnes à prévenir en cas d’urgence.', cree: isoDate(addDays(this.today, -90)), fini: `${isoDate(addDays(this.today, -85))} 20:14:00`, questions: eleveId === 1001 ? 8 : 8 },
+    ];
+  }
+
+  async menus(): Promise<MenuSemaine[]> {
+    await wait();
+    const monday = addDays(this.today, -((this.today.getDay() + 6) % 7));
+    const label = (d: Date) => `Menus du ${d.getDate()} au ${addDays(d, 4).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
+    const week = (d: Date) => Math.ceil(((+d - +new Date(d.getFullYear(), 0, 1)) / 86_400_000 + 1) / 7);
+    return [
+      { semaine: week(monday), docs: [{ id: 501, libelle: label(monday) }] },
+      { semaine: week(addDays(monday, 7)), docs: [{ id: 502, libelle: label(addDays(monday, 7)) }] },
+    ];
+  }
+
+  async espacesTravail(eleveId: number): Promise<EspaceTravail[]> {
+    await wait();
+    return eleveId === 1001
+      ? [
+          { id: 1, titre: 'Club robotique', resume: 'Construction et programmation de robots, le mardi midi.', nbMembres: 18, estMembre: true, creePar: 'M. Bernard' },
+          { id: 2, titre: 'Atelier théâtre', resume: 'Préparation du spectacle de fin d’année.', nbMembres: 24, estMembre: false, creePar: 'Mme Lefèvre' },
+        ]
+      : [{ id: 3, titre: 'Chorale du collège', resume: 'Répétitions le jeudi de 12 h 30 à 13 h 30.', nbMembres: 31, estMembre: true, creePar: 'M. Lambert' }];
+  }
+
+  async cloud(eleveId: number, folder?: string): Promise<CloudNode> {
+    await wait();
+    const root = CLOUD[eleveId] ?? CLOUD[1001];
+    return (folder && findNode(root, folder)) || root;
   }
 }

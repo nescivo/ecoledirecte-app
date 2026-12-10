@@ -49,12 +49,15 @@ export async function onRequest({ request, env }) {
     if (h('x-ed-2fa-token')) headers['2FA-Token'] = h('x-ed-2fa-token');
 
     const r = await fetch(`${ED_BASE}/${path}?${qs}`, { method: 'POST', headers, body });
-    const out = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+    const upstreamType = r.headers.get('content-type') || '';
+    // Les fichiers (bulletins, pièces jointes…) sont relayés tels quels ; le reste est du JSON.
+    const isFile = path === 'telechargement.awp' && !upstreamType.includes('json');
+    const out = { 'Content-Type': isFile ? upstreamType || 'application/octet-stream' : 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
     const newToken = r.headers.get('x-token');
     if (newToken) out['X-Token'] = newToken;
     const newTwofa = r.headers.get('2fa-token');
     if (newTwofa) out['X-Ed-2fa-Token'] = newTwofa;
-    return new Response(await r.text(), { status: r.status, headers: out });
+    return new Response(await r.arrayBuffer(), { status: r.status, headers: out });
   } catch {
     return json(502, { code: 502, message: 'EcoleDirecte injoignable' });
   }

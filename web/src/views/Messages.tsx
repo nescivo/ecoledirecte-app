@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { EDClient, MessageDetail, MessageResume } from '../api/ed';
 import { createPortal } from 'react-dom';
 import { boxInfo, useMedia } from '../hooks';
-import { SafeHtml, useLoad } from '../util';
+import { FileRow, SafeHtml, useLoad } from '../util';
 import { Avatar, Empty, ErrorBox, Icon, Skeleton, isoDay, parseDate } from '../ui';
 
 const sender = (m: MessageResume) => m.from?.name || [m.from?.prenom, m.from?.nom].filter(Boolean).join(' ') || 'Expéditeur inconnu';
@@ -390,10 +390,17 @@ export default function MessagesView({ client }: { client: EDClient }) {
                   </div>
                 </div>
                 <SafeHtml html={open.html} />
-                {Array.isArray(open.files) && open.files.length > 0 && (
-                  <p className="muted small attach">
-                    <Icon name="paperclip" size={14} /> {open.files.length} pièce(s) jointe(s) — à consulter sur EcoleDirecte
-                  </p>
+                {!!open.files?.length && (
+                  <div className="attachments">
+                    <p className="muted small">
+                      <Icon name="paperclip" size={14} /> {open.files.length} pièce{open.files.length > 1 ? 's' : ''} jointe{open.files.length > 1 ? 's' : ''}
+                    </p>
+                    <div className="files">
+                      {open.files.map((f) => (
+                        <FileRow key={f.id} client={client} icon="paperclip" file={{ id: f.id, kind: 'PIECE_JOINTE', name: f.libelle }} />
+                      ))}
+                    </div>
+                  </div>
                 )}
               </article>
             )}

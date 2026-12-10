@@ -78,18 +78,21 @@ export function edProxy() {
 
       const body = await readBody(req);
       const r = await fetch(`${ED_BASE}/${path}?${qs}`, { method: 'POST', headers, body });
-      const text = await r.text();
+      const buf = Buffer.from(await r.arrayBuffer());
+      const upstreamType = r.headers.get('content-type') || '';
+      // Les fichiers (bulletins, pièces jointes…) sont relayés tels quels ; le reste est du JSON.
+      const isFile = path === 'telechargement.awp' && !upstreamType.includes('json');
       // Diagnostic : chemin, code EcoleDirecte et présence des en-têtes (jamais de valeurs ni de contenu)
-      let code = '?';
-      try { code = JSON.parse(text).code; } catch {}
+      let code = isFile ? 'fichier' : '?';
+      if (!isFile) try { code = JSON.parse(buf.toString('utf8')).code; } catch {}
       console.log(`[ed] ${path} -> HTTP ${r.status}, code ${code} (X-Gtk ${gtk ? 'oui' : 'non'}, Cookie ${cookie ? 'oui' : 'non'}, X-Token ${token ? 'oui' : 'non'}, 2FA-Token ${twofa ? 'oui' : 'non'}, ${(r.headers.getSetCookie?.() ?? []).length} cookie(s) reçu(s))`);
-      const out = { 'Content-Type': 'application/json; charset=utf-8' };
+      const out = { 'Content-Type': isFile ? upstreamType || 'application/octet-stream' : 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
       const newToken = r.headers.get('x-token');
       if (newToken) out['X-Token'] = newToken;
       const newTwofa = r.headers.get('2fa-token');
       if (newTwofa) out['X-Ed-2fa-Token'] = newTwofa;
       res.writeHead(r.status, out);
-      res.end(text);
+      res.end(buf);
     } catch (e) {
       sendJson(res, 502, { code: 502, message: 'EcoleDirecte injoignable' });
     }

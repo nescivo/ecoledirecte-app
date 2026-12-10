@@ -23,15 +23,21 @@ export interface Student {
   photo?: string;
 }
 
+export interface EDModule {
+  code: string;
+  enable?: boolean;
+}
+
 export interface Account {
   id: number;
+  modules?: EDModule[];
   typeCompte: string; // "E" = élève, "1" = parent/famille
   prenom: string;
   nom: string;
   nomEtablissement?: string;
   profile?: {
     classe?: { libelle?: string };
-    eleves?: { id: number; prenom: string; nom: string; classe?: { libelle?: string }; photo?: string }[];
+    eleves?: { id: number; prenom: string; nom: string; classe?: { libelle?: string }; photo?: string; modules?: EDModule[] }[];
     photo?: string;
   };
 }
@@ -414,7 +420,12 @@ export class EDClient {
       );
       // Ouvrir un message le marque comme lu côté EcoleDirecte : on reflète ça dans la liste en cache.
       m.read = true;
-      return { ...d, box: box.key, html: b64decode(d.content) } as MessageDetail;
+      return {
+        ...d,
+        box: box.key,
+        html: b64decode(d.content),
+        files: (d.files ?? []).map((f: any) => ({ id: f.id, libelle: f.libelle ?? f.name ?? 'Pièce jointe', type: f.type })),
+      } as MessageDetail;
     });
   }
 
@@ -426,6 +437,204 @@ export class EDClient {
     if (!m.read) return undefined;
     const html = ((await this.message(m)).html ?? '').replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, '$& ');
     return new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+  }
+
+  // ----- modules activés par l'établissement -----
+
+  /**
+   * Faux uniquement si EcoleDirecte indique explicitement que le module est désactivé
+   * (pour l'élève choisi, ou pour le compte). Codes : VIE_SCOLAIRE, DOCUMENTS_ELEVE, CLOUD…
+   */
+  moduleEnabled(code: string, eleveId?: number): boolean {
+    const a = this.account;
+    const kid = a?.profile?.eleves?.find((e) => e.id === eleveId);
+    const lists = [kid?.modules, a?.modules].filter(Boolean) as EDModule[][];
+    for (const list of lists) {
+      const m = list.find((x) => x.code === code);
+      if (m) return m.enable !== false;
+    }
+    return true;
+  }
+
+  // ----- vie scolaire -----
+
+  async vieScolaire(eleveId: number) {
+    return this.memo(`vs:${eleveId}`, async () => {
+      const d = this.check(await this.call<VieScolaireData>(`eleves/${eleveId}/viescolaire.awp`, 'verbe=get', {}));
+      return { absencesRetards: d.absencesRetards ?? [], sanctionsEncouragements: d.sanctionsEncouragements ?? [], parametrage: d.parametrage ?? {} };
+    });
+  }
+
+  /** Carnet de correspondance : structure peu documentée, lue avec prudence. */
+  async carnet(eleveId: number) {
+    return this.memo(`carnet:${eleveId}`, async () => {
+      const d = this.check(await this.call<any>(`eleves/${eleveId}/eleveCarnetCorrespondance.awp`, 'verbe=get', {}));
+      const items = [...(d?.correspondances ?? []), ...(d?.suivis ?? [])];
+      return items
+        .map((x: any): Correspondance => ({
+          id: x.id ?? `${x.date}-${x.libelle ?? x.titre}`,
+          date: x.date ?? x.dateCreation ?? '',
+          titre: x.libelle ?? x.titre ?? x.type ?? 'Correspondance',
+          auteur: x.auteur?.nom ? [x.auteur.civilite, x.auteur.prenom, x.auteur.nom].filter(Boolean).join(' ') : x.auteur ?? x.par,
+          html: x.contenu ? b64decode(x.contenu) || x.contenu : x.commentaire ?? '',
+        }))
+        .sort((a: Correspondance, b: Correspondance) => b.date.localeCompare(a.date));
+    });
+  }
+
+  // ----- documents -----
+
+  /** `archive` : "" pour l'année en cours, "2024-2025" pour une année passée. */
+  async documents(archive = ''): Promise<DocumentsData> {
+    return this.memo(`docs:${archive}`, async () => {
+      const q = `verbe=get&archive=${encodeURIComponent(archive)}`;
+      let d: any;
+      if (this.isParent) {
+        // Compte famille : familledocuments ; à défaut, la route des élèves.
+        try {
+          d = this.check(await this.call<any>('familledocuments.awp', q, {}));
+        } catch (e) {
+          if (e instanceof EDError && (e.code === 520 || e.code === 525)) throw e;
+          d = this.check(await this.call<any>('elevesDocuments.awp', q, {}));
+        }
+      } else d = this.check(await this.call<any>('elevesDocuments.awp', q, {}));
+      return {
+        notes: d?.notes ?? [],
+        viescolaire: d?.viescolaire ?? [],
+        administratifs: d?.administratifs ?? [],
+        factures: d?.factures ?? [],
+        inscriptions: d?.inscriptions ?? [],
+      };
+    });
+  }
+
+  // ----- téléchargement de fichiers -----
+
+  /**
+   * Télécharge un fichier EcoleDirecte (document, pièce jointe, fichier du cahier de textes, menu…).
+   * Renvoie le contenu binaire ; EcoleDirecte répond en JSON en cas d'erreur.
+   */
+  download(f: FileRef): Promise<Blob> {
+    const run = async () => {
+      const q = new URLSearchParams({ verbe: 'get', fichierId: String(f.id) });
+      if (f.kind) q.set('leTypeDeFichier', f.kind);
+      if (f.archive) {
+        q.set('archive', 'true');
+        q.set('anneeArchive', f.archive);
+      }
+      if (f.anneeMessages) q.set('anneeMessages', f.anneeMessages);
+      const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
+      if (this.token) headers['X-Token'] = this.token;
+      if (this.gtk) headers['X-Gtk'] = this.gtk;
+      if (this.cookie) headers['X-Ed-Cookie'] = this.cookie;
+      if (this.twofaToken) headers['X-Ed-2fa-Token'] = this.twofaToken;
+      const r = await fetch(`/api/ed/telechargement.awp?${q}`, {
+        method: 'POST',
+        headers,
+        body: 'data=' + encodeURIComponent(JSON.stringify({ forceDownload: 0 })),
+      });
+      const t = r.headers.get('x-token');
+      if (t) this.token = t;
+      const blob = await r.blob();
+      if (!r.ok) throw new EDError(r.status, 'Téléchargement impossible');
+      if ((blob.type || '').includes('json')) {
+        let j: any;
+        try {
+          j = JSON.parse(await blob.text());
+        } catch {
+          return blob;
+        }
+        if (j && typeof j.code === 'number' && j.code !== 200) this.check(j);
+      }
+      if (!blob.size) throw new EDError(0, 'Fichier vide ou indisponible');
+      this.persist();
+      return blob;
+    };
+    const p = this.queue.then(run, run);
+    this.queue = p.catch(() => undefined);
+    return p;
+  }
+
+  // ----- cahier de textes : contenu des séances -----
+
+  /** Contenu des séances (et devoirs) d'une semaine, jour par jour. */
+  async seances(eleveId: number, days: string[]) {
+    const out: Record<string, DevoirsJour> = {};
+    for (const d of days) {
+      try {
+        out[d] = await this.devoirsDuJour(eleveId, d);
+      } catch (e) {
+        if (e instanceof EDError && (e.code === 520 || e.code === 525)) throw e;
+        out[d] = { date: d, matieres: [] };
+      }
+    }
+    return out;
+  }
+
+  // ----- informations de l'établissement -----
+
+  async infos(eleveId: number): Promise<PostIt[]> {
+    return this.memo(`infos:${eleveId}`, async () => {
+      const d = this.check(await this.call<any>(`E/${eleveId}/timelineAccueilCommun.awp`, 'verbe=get', {}));
+      return (d?.postits ?? []).map((p: any) => ({
+        id: p.id,
+        type: p.type ?? 'info',
+        html: b64decode(p.contenu),
+        debut: p.dateDebut ?? p.dateCreation ?? '',
+        fin: p.dateFin ?? '',
+        auteur: p.auteur ? [p.auteur.civilite, p.auteur.prenom, p.auteur.particule, p.auteur.nom].filter(Boolean).join(' ') : '',
+      }));
+    });
+  }
+
+  // ----- ressources -----
+
+  async manuels(eleveId: number): Promise<Manuel[]> {
+    return this.memo(`manuels:${eleveId}`, async () => this.check(await this.call<Manuel[]>(`Eleves/${eleveId}/manuelsNumeriques.awp`, 'verbe=get', {})) ?? []);
+  }
+
+  async formulaires(eleveId: number): Promise<Formulaire[]> {
+    return this.memo(`forms:${eleveId}`, async () => {
+      const d = this.check(await this.call<any[]>('edforms.awp', 'verbe=get', { anneeForms: schoolYear(), typeEntity: 'E', idEntity: eleveId }));
+      return (d ?? []).map((x: any) => ({
+        id: x.formulaire?.id,
+        titre: x.formulaire?.titre ?? 'Formulaire',
+        intro: b64decode(x.formulaire?.introduction),
+        cree: x.formulaire?.created ?? '',
+        fini: x.participant?.fini || '',
+        questions: (x.questions ?? []).length,
+      }));
+    });
+  }
+
+  async menus(): Promise<MenuSemaine[]> {
+    return this.memo('menus', async () => {
+      const d = this.check(await this.call<any>('menusRestaurationScolaire.awp', 'verbe=get', {}));
+      return (Array.isArray(d) ? d : []).map((w: any) => ({ semaine: w.semaine, docs: w.doc ?? [] }));
+    });
+  }
+
+  async espacesTravail(eleveId: number): Promise<EspaceTravail[]> {
+    return this.memo(`espaces:${eleveId}`, async () => {
+      const d = this.check(await this.call<any[]>(`E/${eleveId}/espacestravail.awp`, 'verbe=get', {}));
+      return (d ?? []).map((w: any) => ({
+        id: w.id,
+        titre: w.titre,
+        resume: b64decode(w.resume),
+        nbMembres: w.nbMembres,
+        estMembre: !!w.estMembre,
+        creePar: w.creePar,
+      }));
+    });
+  }
+
+  /** Cloud de l'élève (lecture seule). `folder` : identifiant du dossier, racine si absent. */
+  async cloud(eleveId: number, folder?: string): Promise<CloudNode> {
+    return this.memo(`cloud:${eleveId}:${folder ?? ''}`, async () => {
+      const d = this.check(await this.call<any[]>(`cloud/E/${eleveId}.awp`, `verbe=get${folder ? `&idfolder=${encodeURIComponent(folder)}` : ''}`, {}));
+      const root = Array.isArray(d) ? d[0] : d;
+      return root ?? { type: 'folder', libelle: '/', id: '', children: [] };
+    });
   }
 }
 
@@ -502,6 +711,13 @@ export interface DevoirResume {
   interrogation: boolean;
 }
 
+export interface CdtDocument {
+  id: number;
+  libelle: string;
+  taille?: number;
+  type?: string;
+}
+
 export interface DevoirsJour {
   date: string;
   matieres: {
@@ -510,7 +726,8 @@ export interface DevoirsJour {
     codeMatiere: string;
     nomProf?: string;
     interrogation?: boolean;
-    aFaire?: { idDevoir: number; contenu: string; effectue: boolean; donneLe: string };
+    aFaire?: { idDevoir: number; contenu: string; effectue: boolean; donneLe: string; documents?: CdtDocument[]; contenuDeSeance?: { contenu?: string; documents?: CdtDocument[] } };
+    contenuDeSeance?: { contenu?: string; documents?: CdtDocument[] };
   }[];
 }
 
@@ -529,6 +746,120 @@ export interface MessagesData {
   messages: { received: MessageResume[] };
 }
 
+export interface MessageFile {
+  id: number;
+  libelle: string;
+  type?: string;
+}
+
 export interface MessageDetail extends MessageResume {
   html: string;
+  files?: MessageFile[];
+}
+
+/** Fichier téléchargeable via telechargement.awp. `kind` absent = document administratif / bulletin. */
+export interface FileRef {
+  id: number | string;
+  kind?: 'FICHIER_CDT' | 'PIECE_JOINTE' | 'CLOUD' | 'FICHIER_MENU_RESTAURATION';
+  name: string;
+  archive?: string;
+  anneeMessages?: string;
+}
+
+export interface VieScolaireEvent {
+  id: number;
+  idEleve?: number;
+  typeElement: string; // "Absence", "Retard", "Punition", "Sanction", "Encouragement"…
+  date: string;
+  displayDate?: string;
+  libelle?: string;
+  motif?: string;
+  justifie?: boolean;
+  justifieEd?: boolean;
+  par?: string;
+  commentaire?: string;
+  typeJustification?: string;
+  aFaire?: string;
+  dateDeroulement?: string;
+}
+
+export interface VieScolaireData {
+  absencesRetards: VieScolaireEvent[];
+  sanctionsEncouragements: VieScolaireEvent[];
+  parametrage: { sanctionsVisible?: boolean; encouragementsVisible?: boolean; justificationEnLigne?: boolean };
+}
+
+export interface Correspondance {
+  id: number | string;
+  date: string;
+  titre: string;
+  auteur?: string;
+  html: string;
+}
+
+export interface EDDocument {
+  id: number;
+  libelle: string;
+  idEleve?: number;
+  date: string;
+  type?: string;
+  signatureDemandee?: boolean;
+}
+
+export interface DocumentsData {
+  notes: EDDocument[];
+  viescolaire: EDDocument[];
+  administratifs: EDDocument[];
+  factures: EDDocument[];
+  inscriptions: EDDocument[];
+}
+
+export interface PostIt {
+  id: number;
+  type: string;
+  html: string;
+  debut: string;
+  fin: string;
+  auteur: string;
+}
+
+export interface Manuel {
+  libelle: string;
+  url?: string;
+  urlCouverture?: string;
+  editeur?: string;
+  disciplines?: string[];
+}
+
+export interface Formulaire {
+  id: number;
+  titre: string;
+  intro: string;
+  cree: string;
+  fini: string;
+  questions: number;
+}
+
+export interface MenuSemaine {
+  semaine: number;
+  docs: { id: number; libelle: string }[];
+}
+
+export interface EspaceTravail {
+  id: number;
+  titre: string;
+  resume: string;
+  nbMembres?: number;
+  estMembre: boolean;
+  creePar?: string;
+}
+
+export interface CloudNode {
+  type: 'folder' | 'file';
+  libelle: string;
+  id: string;
+  date?: string;
+  taille?: number;
+  isLoaded?: boolean;
+  children?: CloudNode[];
 }

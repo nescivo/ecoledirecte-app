@@ -3,7 +3,7 @@ import type { Cours, EDClient, Student } from '../api/ed';
 import { useLoad } from '../util';
 import { Empty, ErrorBox, Icon, Skeleton, isoDay, parseDate } from '../ui';
 
-function mondayOf(d: Date) {
+export function mondayOf(d: Date) {
   const m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
   return m;
@@ -13,7 +13,7 @@ const minutes = (s: string) => Number(s.slice(11, 13)) * 60 + Number(s.slice(14,
 const HOUR_PX = 68;
 
 /** Numéro de semaine ISO (celui d'Outlook / des agendas pro en France). */
-function weekNumber(d: Date) {
+export function weekNumber(d: Date) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
   const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
@@ -21,7 +21,7 @@ function weekNumber(d: Date) {
 }
 
 /** Mini-calendrier mensuel (comme le volet gauche d'Outlook) : un clic choisit la semaine. */
-function MiniCalendar({ selectedMonday, today, onPick }: { selectedMonday: Date; today: Date; onPick: (d: Date) => void }) {
+export function MiniCalendar({ selectedMonday, today, onPick }: { selectedMonday: Date; today: Date; onPick: (d: Date) => void }) {
   const [month, setMonth] = useState(() => new Date(selectedMonday.getFullYear(), selectedMonday.getMonth(), 1));
   const start = mondayOf(month);
   const weeks = Array.from({ length: 6 }, (_, w) => Array.from({ length: 7 }, (_, i) => addDays(start, w * 7 + i))).filter(
