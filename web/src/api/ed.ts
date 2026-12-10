@@ -74,7 +74,24 @@ export function isoDate(d: Date): string {
 export class EDClient {
   private token = '';
   private gtk = '';
-  private cookie = '';
+  // Petit « cookie jar » : nom -> valeur, mis à jour à chaque réponse.
+  private cookies = new Map<string, string>();
+
+  private mergeCookies(pairs: string[]) {
+    for (const pair of pairs) {
+      const i = pair.indexOf('=');
+      if (i <= 0) continue;
+      const name = pair.slice(0, i).trim();
+      const value = pair.slice(i + 1).trim();
+      if (!value || value === 'deleted') this.cookies.delete(name);
+      else this.cookies.set(name, value);
+      if (name === 'GTK' && value) this.gtk = value;
+    }
+  }
+
+  private get cookie() {
+    return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
+  }
   // Le token change à chaque réponse : on sérialise les appels pour toujours envoyer le dernier.
   private queue: Promise<unknown> = Promise.resolve();
   account?: Account;
@@ -85,7 +102,7 @@ export class EDClient {
     if (!r.ok) throw new EDError(r.status, 'Impossible de contacter EcoleDirecte');
     const j = await r.json();
     this.gtk = j.gtk ?? '';
-    this.cookie = j.cookie ?? '';
+    this.mergeCookies(String(j.cookie ?? '').split('; '));
   }
 
   call<T = any>(path: string, query: string, body: object = {}): Promise<EDResponse<T>> {
@@ -108,6 +125,14 @@ export class EDClient {
       // JSON brut, les valeurs sensibles étant encodées individuellement (voir login / answerQCM).
       body: 'data=' + JSON.stringify(body),
     });
+    const setCookie = r.headers.get('x-ed-set-cookie');
+    if (setCookie) {
+      try {
+        this.mergeCookies(JSON.parse(decodeURIComponent(setCookie)));
+      } catch {
+        /* ignoré */
+      }
+    }
     const headerToken = r.headers.get('x-token');
     if (headerToken) this.token = headerToken;
     let json: EDResponse<T>;

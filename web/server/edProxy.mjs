@@ -49,7 +49,7 @@ export function edProxy() {
         const pairs = cookies.map((c) => c.split(';')[0]);
         const gtk = pairs.find((p) => p.startsWith('GTK='))?.slice(4) ?? '';
         // Diagnostic (noms des cookies seulement, jamais leurs valeurs)
-        console.log(`[ed] gtk: HTTP ${r.status}, cookies reçus: ${pairs.map((p) => p.split('=')[0]).join(', ') || 'aucun'}, GTK ${gtk ? 'OK' : 'ABSENT'}`);
+        console.log(`[ed] gtk: HTTP ${r.status}, ${pairs.length} cookie(s) reçu(s), GTK ${gtk ? 'OK' : 'ABSENT'}`);
         return sendJson(res, 200, { gtk, cookie: pairs.join('; ') });
       }
 
@@ -80,8 +80,12 @@ export function edProxy() {
       // Diagnostic : chemin, code EcoleDirecte et présence des en-têtes (jamais de valeurs ni de contenu)
       let code = '?';
       try { code = JSON.parse(text).code; } catch {}
-      console.log(`[ed] ${path} -> HTTP ${r.status}, code ${code} (X-Gtk ${gtk ? 'oui' : 'non'}, Cookie ${cookie ? 'oui' : 'non'}, X-Token ${token ? 'oui' : 'non'})`);
+      console.log(`[ed] ${path} -> HTTP ${r.status}, code ${code} (X-Gtk ${gtk ? 'oui' : 'non'}, Cookie ${cookie ? 'oui' : 'non'}, X-Token ${token ? 'oui' : 'non'}, ${(r.headers.getSetCookie?.() ?? []).length} cookie(s) reçu(s))`);
       const out = { 'Content-Type': 'application/json; charset=utf-8' };
+      // Cookies renvoyés par EcoleDirecte (ex. session après le login) : transmis au client,
+      // qui les renverra aux appels suivants, comme le ferait un navigateur.
+      const setCookies = (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]);
+      if (setCookies.length) out['X-Ed-Set-Cookie'] = encodeURIComponent(JSON.stringify(setCookies));
       const newToken = r.headers.get('x-token');
       if (newToken) out['X-Token'] = newToken;
       res.writeHead(r.status, out);
