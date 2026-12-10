@@ -110,6 +110,61 @@ export class EDClient {
     }
     return p;
   }
+  readonly isDemo: boolean = false;
+
+  /** Appelé quand EcoleDirecte signale une session expirée (520/525). */
+  onExpired?: () => void;
+
+  // ----- persistance de session (onglet courant uniquement, jamais le mot de passe) -----
+
+  static readonly STORAGE_KEY = 'ed-session';
+
+  private persist() {
+    if (!this.account) return;
+    try {
+      sessionStorage.setItem(
+        EDClient.STORAGE_KEY,
+        JSON.stringify({
+          token: this.token,
+          twofaToken: this.twofaToken,
+          uuid: this.uuid,
+          gtk: this.gtk,
+          cookies: [...this.cookies],
+          account: this.account,
+        }),
+      );
+    } catch {
+      /* stockage indisponible : la session ne survivra pas au rechargement */
+    }
+  }
+
+  /** Recrée un client à partir de la session de l'onglet, s'il y en a une. */
+  static restore(): EDClient | undefined {
+    try {
+      const raw = sessionStorage.getItem(EDClient.STORAGE_KEY);
+      if (!raw) return undefined;
+      const s = JSON.parse(raw);
+      const c = new EDClient();
+      c.token = s.token ?? '';
+      c.twofaToken = s.twofaToken ?? '';
+      c.uuid = s.uuid ?? '';
+      c.gtk = s.gtk ?? '';
+      c.cookies = new Map(s.cookies ?? []);
+      c.account = s.account;
+      return c.account ? c : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  static forget() {
+    try {
+      sessionStorage.removeItem(EDClient.STORAGE_KEY);
+    } catch {
+      /* ignoré */
+    }
+  }
+
   clearCache() {
     this.cache.clear();
   }
@@ -165,6 +220,8 @@ export class EDClient {
     // Jeton dans le corps : toujours pris hors connexion ; pendant la connexion, seulement en secours
     // quand le login réussit sans jeton dans les en-têtes.
     if (json.token && (!auth || (json.code === 200 && !this.token))) this.token = json.token;
+    // Les jetons changent à chaque réponse : on sauvegarde l'état à jour (une fois connecté).
+    if (!auth) this.persist();
     return json;
   }
 
@@ -174,6 +231,10 @@ export class EDClient {
         json.code === 520 || json.code === 525
           ? 'Session expirée, reconnecte-toi.'
           : json.message || `Erreur EcoleDirecte ${json.code}`;
+      if (json.code === 520 || json.code === 525) {
+        EDClient.forget();
+        this.onExpired?.();
+      }
       throw new EDError(json.code, msg);
     }
     return json.data;
@@ -200,6 +261,7 @@ export class EDClient {
     const data = this.check(json);
     this.account = data.accounts?.[0];
     if (!this.account) throw new EDError(0, 'Aucun compte trouvé');
+    this.persist();
     return 'ok';
   }
 

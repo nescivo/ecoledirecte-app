@@ -10,6 +10,17 @@ Comptes élève et parent (choix de l'enfant) : notes, emploi du temps, devoirs,
 
 Production : `npm run build && npm start` (port 3000, ou `PORT=…`).
 
+### Compte démo
+
+Le bouton « Essayer avec un compte démo » de l'écran de connexion ouvre un compte parent fictif
+(2 enfants, notes sur l'année, emploi du temps, devoirs, messages). Les données sont générées dans
+le navigateur (`src/api/demo.ts`), sans aucun appel à EcoleDirecte.
+
+### Session
+
+La session est conservée dans l'onglet (`sessionStorage`) : un rechargement de page ne déconnecte pas.
+Elle disparaît à la fermeture de l'onglet ou à la déconnexion. Le mot de passe n'est jamais stocké.
+
 ## Architecture
 
 - `src/api/ed.ts` : client API (login, GTK, double authentification, endpoints). Référence pour le portage Swift.

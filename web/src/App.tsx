@@ -1,5 +1,6 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { EDClient, type QCM, type Student } from './api/ed';
+import { DemoClient } from './api/demo';
 import { Avatar, Icon, type IconName } from './ui';
 import HomeView from './views/Home';
 import NotesView from './views/Notes';
@@ -16,27 +17,60 @@ const TABS: { id: Tab; label: string; short: string; icon: IconName }[] = [
   { id: 'messages', label: 'Messagerie', short: 'Messages', icon: 'mail' },
 ];
 
-export default function App() {
-  const [client, setClient] = useState(() => new EDClient());
-  const [loggedIn, setLoggedIn] = useState(false);
+/** Session de l'onglet : reprise après un rechargement de la page. */
+function restoreClient(): EDClient | undefined {
+  if (DemoClient.active()) return new DemoClient();
+  return EDClient.restore();
+}
 
-  if (!loggedIn) return <Login client={client} onDone={() => setLoggedIn(true)} />;
-  return (
-    <Shell
-      client={client}
-      onLogout={() => {
-        setClient(new EDClient());
-        setLoggedIn(false);
-      }}
-    />
-  );
+export default function App() {
+  const [restored] = useState(restoreClient);
+  const [client, setClient] = useState<EDClient>(() => restored ?? new EDClient());
+  const [loggedIn, setLoggedIn] = useState(!!restored);
+  const [notice, setNotice] = useState('');
+
+  const logout = (message = '') => {
+    EDClient.forget();
+    DemoClient.forget();
+    try {
+      sessionStorage.removeItem(UI_KEY);
+    } catch {
+      /* ignoré */
+    }
+    setClient(new EDClient());
+    setLoggedIn(false);
+    setNotice(message);
+  };
+
+  if (!loggedIn)
+    return (
+      <Login
+        client={client}
+        notice={notice}
+        onDone={(c) => {
+          if (c) setClient(c);
+          setNotice('');
+          setLoggedIn(true);
+        }}
+      />
+    );
+  return <Shell client={client} onLogout={logout} />;
+}
+
+const UI_KEY = 'ed-ui';
+function loadUi(): { tab?: Tab; student?: number } {
+  try {
+    return JSON.parse(sessionStorage.getItem(UI_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Connexion
 // ---------------------------------------------------------------------------
 
-function Login({ client, onDone }: { client: EDClient; onDone: () => void }) {
+function Login({ client, notice, onDone }: { client: EDClient; notice: string; onDone: (c?: EDClient) => void }) {
   const [id, setId] = useState('');
   const [pw, setPw] = useState('');
   const [showPw, setShowPw] = useState(false);
@@ -64,6 +98,13 @@ function Login({ client, onDone }: { client: EDClient; onDone: () => void }) {
       else setQcm(await client.getQCM());
     });
   };
+
+  const demo = () =>
+    run('demo', async () => {
+      const c = new DemoClient();
+      await c.login();
+      onDone(c);
+    });
 
   const answer = (raw: string) =>
     run(raw, async () => {
@@ -114,9 +155,15 @@ function Login({ client, onDone }: { client: EDClient; onDone: () => void }) {
                 </span>
               </label>
               <button className="btn btn-primary btn-lg" disabled={!!busy}>
-                {busy ? <span className="spinner" /> : 'Se connecter'}
+                {busy === 'login' ? <span className="spinner" /> : 'Se connecter'}
               </button>
             </form>
+            <div className="divider">
+              <span>ou</span>
+            </div>
+            <button type="button" className="btn btn-ghost btn-lg" onClick={demo} disabled={!!busy}>
+              {busy === 'demo' ? <span className="spinner" /> : <><Icon name="sparkle" size={18} /> Essayer avec un compte démo</>}
+            </button>
           </>
         ) : (
           <>
@@ -136,6 +183,12 @@ function Login({ client, onDone }: { client: EDClient; onDone: () => void }) {
           </>
         )}
 
+        {notice && !error && (
+          <div className="notice-box" role="status">
+            <Icon name="clock" />
+            <span>{notice}</span>
+          </div>
+        )}
         {error && (
           <div className="error-box" role="alert">
             <Icon name="alert" />
@@ -155,10 +208,28 @@ function Login({ client, onDone }: { client: EDClient; onDone: () => void }) {
 // Coque de l'application
 // ---------------------------------------------------------------------------
 
-function Shell({ client, onLogout }: { client: EDClient; onLogout: () => void }) {
+function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: string) => void }) {
   const students = useMemo(() => client.students(), [client]);
-  const [student, setStudent] = useState<Student | undefined>(students[0]);
-  const [tab, setTab] = useState<Tab>('home');
+  const [ui] = useState(loadUi);
+  const [student, setStudent] = useState<Student | undefined>(() => students.find((s) => s.id === ui.student) ?? students[0]);
+  const [tab, setTab] = useState<Tab>(() => (TABS.some((t) => t.id === ui.tab) ? ui.tab! : 'home'));
+
+  // Onglet et enfant retenus pour le rechargement de la page.
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(UI_KEY, JSON.stringify({ tab, student: student?.id }));
+    } catch {
+      /* ignoré */
+    }
+  }, [tab, student]);
+
+  // Session expirée côté EcoleDirecte : retour à l'écran de connexion avec un message.
+  useEffect(() => {
+    client.onExpired = () => onLogout('Ta session EcoleDirecte a expiré, reconnecte-toi.');
+    return () => {
+      client.onExpired = undefined;
+    };
+  }, [client, onLogout]);
   const [refreshKey, setRefreshKey] = useState(0);
   const a = client.account!;
   const current = TABS.find((t) => t.id === tab)!;
@@ -210,7 +281,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: () => void })
               <div className="muted small">{client.isParent ? 'Compte parent' : 'Compte élève'}</div>
             </div>
           </div>
-          <button className="side-item" onClick={onLogout}>
+          <button className="side-item" onClick={() => onLogout()}>
             <Icon name="logout" />
             Déconnexion
           </button>
@@ -220,7 +291,10 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: () => void })
       <div className="main-col">
         <header className="topbar glass">
           <div className="topbar-title">
-            <h1>{current.label}</h1>
+            <h1>
+              {current.label}
+              {client.isDemo && <span className="demo-badge">Démo</span>}
+            </h1>
             {a.nomEtablissement && <span className="muted small">{a.nomEtablissement}</span>}
           </div>
           {client.isParent && students.length > 1 && (
@@ -238,7 +312,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: () => void })
             <button className="icon-btn" onClick={refresh} aria-label="Actualiser" title="Actualiser">
               <Icon name="refresh" />
             </button>
-            <button className="icon-btn only-mobile" onClick={onLogout} aria-label="Déconnexion" title="Déconnexion">
+            <button className="icon-btn only-mobile" onClick={() => onLogout()} aria-label="Déconnexion" title="Déconnexion">
               <Icon name="logout" />
             </button>
           </div>
