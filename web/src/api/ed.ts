@@ -1,0 +1,324 @@
+// Client de l'API EcoleDirecte (non officielle, documentée par la communauté :
+// https://github.com/EduWireApps/ecoledirecte-api-docs). Les formats peuvent changer.
+// Ce fichier sert aussi de référence pour le portage Swift de l'app iOS.
+
+export class EDError extends Error {
+  constructor(public code: number, message: string) {
+    super(message);
+  }
+}
+
+export interface EDResponse<T = any> {
+  code: number;
+  token?: string;
+  message?: string;
+  data: T;
+}
+
+export interface Student {
+  id: number;
+  prenom: string;
+  nom: string;
+  classe?: string;
+  photo?: string;
+}
+
+export interface Account {
+  id: number;
+  typeCompte: string; // "E" = élève, "1" = parent/famille
+  prenom: string;
+  nom: string;
+  nomEtablissement?: string;
+  profile?: {
+    classe?: { libelle?: string };
+    eleves?: { id: number; prenom: string; nom: string; classe?: { libelle?: string }; photo?: string }[];
+    photo?: string;
+  };
+}
+
+export interface QCM {
+  question: string;
+  propositions: { raw: string; label: string }[];
+}
+
+export interface DoubleAuthAnswer {
+  cn: string;
+  cv: string;
+}
+
+// ---------- utilitaires ----------
+
+export function b64decode(s?: string | null): string {
+  if (!s) return '';
+  try {
+    const bin = atob(s);
+    return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  } catch {
+    return '';
+  }
+}
+
+/** Année scolaire "2026-2027" (bascule au 1er août). */
+export function schoolYear(d = new Date()): string {
+  const y = d.getFullYear();
+  return d.getMonth() >= 7 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
+}
+
+export function isoDate(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// ---------- client ----------
+
+export class EDClient {
+  private token = '';
+  private gtk = '';
+  private cookie = '';
+  // Le token change à chaque réponse : on sérialise les appels pour toujours envoyer le dernier.
+  private queue: Promise<unknown> = Promise.resolve();
+  account?: Account;
+
+  private async ensureGtk() {
+    if (this.gtk) return;
+    const r = await fetch('/api/ed/gtk');
+    if (!r.ok) throw new EDError(r.status, 'Impossible de contacter EcoleDirecte');
+    const j = await r.json();
+    this.gtk = j.gtk ?? '';
+    this.cookie = j.cookie ?? '';
+  }
+
+  call<T = any>(path: string, query: string, body: object = {}): Promise<EDResponse<T>> {
+    const run = () => this.rawCall<T>(path, query, body);
+    const p = this.queue.then(run, run);
+    this.queue = p.catch(() => undefined);
+    return p;
+  }
+
+  private async rawCall<T>(path: string, query: string, body: object): Promise<EDResponse<T>> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
+    if (this.token) headers['X-Token'] = this.token;
+    if (this.gtk) headers['X-Gtk'] = this.gtk;
+    if (this.cookie) headers['X-Ed-Cookie'] = this.cookie;
+
+    const r = await fetch(`/api/ed/${path}${query ? `?${query}` : ''}`, {
+      method: 'POST',
+      headers,
+      body: 'data=' + encodeURIComponent(JSON.stringify(body)),
+    });
+    const headerToken = r.headers.get('x-token');
+    if (headerToken) this.token = headerToken;
+    let json: EDResponse<T>;
+    try {
+      json = await r.json();
+    } catch {
+      throw new EDError(r.status, `Réponse invalide d'EcoleDirecte (HTTP ${r.status})`);
+    }
+    if (json.token) this.token = json.token;
+    return json;
+  }
+
+  private check<T>(json: EDResponse<T>): T {
+    if (json.code !== 200) {
+      const msg =
+        json.code === 520 || json.code === 525
+          ? 'Session expirée, reconnecte-toi.'
+          : json.message || `Erreur EcoleDirecte ${json.code}`;
+      throw new EDError(json.code, msg);
+    }
+    return json.data;
+  }
+
+  // ----- authentification -----
+
+  /** Renvoie "2fa" si EcoleDirecte demande la question de sécurité (code 250). */
+  async login(identifiant: string, motdepasse: string, fa?: DoubleAuthAnswer): Promise<'ok' | '2fa'> {
+    await this.ensureGtk();
+    const body: Record<string, unknown> = { identifiant, motdepasse, isRelogin: false, uuid: '' };
+    if (fa) body.fa = [fa];
+    const json = await this.call<{ accounts: Account[] }>('login.awp', '', body);
+    if (json.code === 250) return '2fa';
+    const data = this.check(json);
+    this.account = data.accounts?.[0];
+    if (!this.account) throw new EDError(0, 'Aucun compte trouvé');
+    return 'ok';
+  }
+
+  async getQCM(): Promise<QCM> {
+    const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=get', {}));
+    return {
+      question: b64decode(d.question),
+      propositions: (d.propositions ?? []).map((raw: string) => ({ raw, label: b64decode(raw) })),
+    };
+  }
+
+  /** `raw` = la proposition telle que reçue (base64). */
+  async answerQCM(raw: string): Promise<DoubleAuthAnswer> {
+    const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=post', { choix: raw }));
+    return { cn: d.cn, cv: d.cv };
+  }
+
+  // ----- compte -----
+
+  get isParent() {
+    return this.account?.typeCompte !== 'E';
+  }
+
+  students(): Student[] {
+    const a = this.account;
+    if (!a) return [];
+    if (a.typeCompte === 'E') {
+      return [{ id: a.id, prenom: a.prenom, nom: a.nom, classe: a.profile?.classe?.libelle, photo: a.profile?.photo }];
+    }
+    return (a.profile?.eleves ?? []).map((e) => ({
+      id: e.id,
+      prenom: e.prenom,
+      nom: e.nom,
+      classe: e.classe?.libelle,
+      photo: e.photo,
+    }));
+  }
+
+  // ----- données -----
+
+  async notes(eleveId: number) {
+    return this.check(await this.call<NotesData>(`eleves/${eleveId}/notes.awp`, 'verbe=get', { anneeScolaire: '' }));
+  }
+
+  async emploiDuTemps(eleveId: number, debut: Date, fin: Date) {
+    return this.check(
+      await this.call<Cours[]>(`E/${eleveId}/emploidutemps.awp`, 'verbe=get', {
+        dateDebut: isoDate(debut),
+        dateFin: isoDate(fin),
+        avecTrous: false,
+      }),
+    );
+  }
+
+  /** Devoirs à venir, indexés par date "YYYY-MM-DD". */
+  async devoirs(eleveId: number) {
+    return this.check(await this.call<Record<string, DevoirResume[]>>(`Eleves/${eleveId}/cahierdetexte.awp`, 'verbe=get', {}));
+  }
+
+  async devoirsDuJour(eleveId: number, date: string) {
+    return this.check(await this.call<DevoirsJour>(`Eleves/${eleveId}/cahierdetexte/${date}.awp`, 'verbe=get', {}));
+  }
+
+  /** Messagerie : compte élève → eleves/{id}, compte parent → familles/{id}. */
+  private messagesBase() {
+    const a = this.account!;
+    return a.typeCompte === 'E' ? `eleves/${a.id}` : `familles/${a.id}`;
+  }
+
+  async messages() {
+    const q = new URLSearchParams({
+      verbe: 'get',
+      typeRecuperation: 'received',
+      orderBy: 'date',
+      order: 'desc',
+      page: '0',
+      itemsPerPage: '50',
+      onlyRead: '',
+      query: '',
+      idClasseur: '0',
+    });
+    return this.check(
+      await this.call<MessagesData>(`${this.messagesBase()}/messages.awp`, q.toString(), { anneeMessages: schoolYear() }),
+    );
+  }
+
+  async message(id: number) {
+    const d = this.check(
+      await this.call<any>(`${this.messagesBase()}/messages/${id}.awp`, 'verbe=get&mode=destinataire', {
+        anneeMessages: schoolYear(),
+      }),
+    );
+    return { ...d, html: b64decode(d.content) } as MessageDetail;
+  }
+}
+
+// ---------- types des réponses (champs utilisés) ----------
+
+export interface Note {
+  id: number;
+  devoir: string;
+  codePeriode: string;
+  codeMatiere: string;
+  libelleMatiere: string;
+  valeur: string; // "15,5", "Abs", "Disp"…
+  noteSur: string;
+  coef: string;
+  date: string;
+  nonSignificatif: boolean;
+  moyenneClasse?: string;
+}
+
+export interface Periode {
+  idPeriode: string;
+  periode: string;
+  annuel?: boolean;
+  cloture?: boolean;
+  ensembleMatieres?: {
+    moyenneGenerale?: string;
+    disciplines?: { codeMatiere: string; discipline: string; moyenne?: string; coef?: number; groupeMatiere?: boolean }[];
+  };
+}
+
+export interface NotesData {
+  notes: Note[];
+  periodes: Periode[];
+}
+
+export interface Cours {
+  id: number;
+  text: string;
+  matiere: string;
+  codeMatiere: string;
+  typeCours: string;
+  start_date: string; // "2026-12-10 08:00"
+  end_date: string;
+  color: string;
+  prof: string;
+  salle: string;
+  isAnnule: boolean;
+  isModifie: boolean;
+}
+
+export interface DevoirResume {
+  idDevoir: number;
+  matiere: string;
+  codeMatiere: string;
+  aFaire: boolean;
+  donneLe: string;
+  effectue: boolean;
+  interrogation: boolean;
+}
+
+export interface DevoirsJour {
+  date: string;
+  matieres: {
+    id: number;
+    matiere: string;
+    codeMatiere: string;
+    nomProf?: string;
+    interrogation?: boolean;
+    aFaire?: { idDevoir: number; contenu: string; effectue: boolean; donneLe: string };
+  }[];
+}
+
+export interface MessageResume {
+  id: number;
+  subject: string;
+  date: string;
+  read: boolean;
+  from?: { name?: string; prenom?: string; nom?: string };
+  files?: unknown[];
+}
+
+export interface MessagesData {
+  messages: { received: MessageResume[] };
+}
+
+export interface MessageDetail extends MessageResume {
+  html: string;
+}

@@ -1,0 +1,88 @@
+// Proxy minimal vers l'API EcoleDirecte.
+// Nécessaire car le navigateur ne peut pas appeler api.ecoledirecte.com directement (CORS).
+// Il est sans état : il ne stocke ni ne journalise aucun identifiant, token ou contenu.
+
+const ED_BASE = process.env.ED_BASE || 'https://api.ecoledirecte.com/v3';
+const ED_VERSION = process.env.ED_VERSION || '4.75.0';
+const USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+// Seuls des chemins d'endpoint EcoleDirecte (.awp) sont relayés.
+const PATH_RE = /^[A-Za-z0-9_\-\/]+\.awp$/;
+const MAX_BODY = 64 * 1024;
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > MAX_BODY) {
+        reject(new Error('body too large'));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function sendJson(res, status, obj, extraHeaders = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...extraHeaders });
+  res.end(JSON.stringify(obj));
+  return true;
+}
+
+/** Middleware compatible Connect (Vite) et http natif. */
+export function edProxy() {
+  return async function handler(req, res, next) {
+    const url = new URL(req.url, 'http://local');
+    if (!url.pathname.startsWith('/api/ed/')) return next ? next() : false;
+
+    try {
+      // 1) Récupération du cookie GTK, obligatoire avant le login.
+      if (url.pathname === '/api/ed/gtk' && req.method === 'GET') {
+        const r = await fetch(`${ED_BASE}/login.awp?gtk=1&v=${ED_VERSION}`, {
+          headers: { 'User-Agent': USER_AGENT },
+        });
+        const cookies = r.headers.getSetCookie?.() ?? [];
+        const pairs = cookies.map((c) => c.split(';')[0]);
+        const gtk = pairs.find((p) => p.startsWith('GTK='))?.slice(4) ?? '';
+        return sendJson(res, 200, { gtk, cookie: pairs.join('; ') });
+      }
+
+      // 2) Relais générique des appels API.
+      if (req.method !== 'POST') return sendJson(res, 405, { code: 405, message: 'Method not allowed' });
+      const path = url.pathname.slice('/api/ed/'.length);
+      if (!PATH_RE.test(path) || path.includes('..')) {
+        return sendJson(res, 400, { code: 400, message: 'Chemin invalide' });
+      }
+      const qs = new URLSearchParams(url.search);
+      qs.set('v', ED_VERSION);
+
+      const headers = {
+        'User-Agent': USER_AGENT,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Accept: 'application/json, text/plain, */*',
+      };
+      const token = req.headers['x-token'];
+      const gtk = req.headers['x-gtk'];
+      const cookie = req.headers['x-ed-cookie'];
+      if (typeof token === 'string' && token) headers['X-Token'] = token;
+      if (typeof gtk === 'string' && gtk) headers['X-Gtk'] = gtk;
+      if (typeof cookie === 'string' && cookie) headers['Cookie'] = cookie;
+
+      const body = await readBody(req);
+      const r = await fetch(`${ED_BASE}/${path}?${qs}`, { method: 'POST', headers, body });
+      const text = await r.text();
+      const out = { 'Content-Type': 'application/json; charset=utf-8' };
+      const newToken = r.headers.get('x-token');
+      if (newToken) out['X-Token'] = newToken;
+      res.writeHead(r.status, out);
+      res.end(text);
+    } catch (e) {
+      sendJson(res, 502, { code: 502, message: 'EcoleDirecte injoignable' });
+    }
+    return true;
+  };
+}
