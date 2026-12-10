@@ -77,7 +77,8 @@ export class EDClient {
   private twofaToken = '';
   private uuid = '';
   private gtk = '';
-  // Petit « cookie jar » : nom -> valeur, mis à jour à chaque réponse.
+  // Cookies reçus à l'étape GTK, renvoyés tels quels à chaque appel (comme le client officiel).
+  // Ils ne sont PAS mis à jour par les réponses suivantes : EcoleDirecte les efface au login.
   private cookies = new Map<string, string>();
 
   private mergeCookies(pairs: string[]) {
@@ -88,7 +89,6 @@ export class EDClient {
       const value = pair.slice(i + 1).trim();
       if (!value || value === 'deleted') this.cookies.delete(name);
       else this.cookies.set(name, value);
-      if (name === 'GTK' && value) this.gtk = value;
     }
   }
 
@@ -132,14 +132,6 @@ export class EDClient {
       // Le JSON entier est encodé une seule fois (les valeurs, mot de passe compris, restent brutes dedans).
       body: 'data=' + encodeURIComponent(JSON.stringify(body)),
     });
-    const setCookie = r.headers.get('x-ed-set-cookie');
-    if (setCookie) {
-      try {
-        this.mergeCookies(JSON.parse(decodeURIComponent(setCookie)));
-      } catch {
-        /* ignoré */
-      }
-    }
     const headerTwofa = r.headers.get('x-ed-2fa-token');
     const headerToken = r.headers.get('x-token');
     if (auth) {

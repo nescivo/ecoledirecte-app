@@ -84,10 +84,6 @@ export function edProxy() {
       try { code = JSON.parse(text).code; } catch {}
       console.log(`[ed] ${path} -> HTTP ${r.status}, code ${code} (X-Gtk ${gtk ? 'oui' : 'non'}, Cookie ${cookie ? 'oui' : 'non'}, X-Token ${token ? 'oui' : 'non'}, 2FA-Token ${twofa ? 'oui' : 'non'}, ${(r.headers.getSetCookie?.() ?? []).length} cookie(s) reçu(s))`);
       const out = { 'Content-Type': 'application/json; charset=utf-8' };
-      // Cookies renvoyés par EcoleDirecte (ex. session après le login) : transmis au client,
-      // qui les renverra aux appels suivants, comme le ferait un navigateur.
-      const setCookies = (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]);
-      if (setCookies.length) out['X-Ed-Set-Cookie'] = encodeURIComponent(JSON.stringify(setCookies));
       const newToken = r.headers.get('x-token');
       if (newToken) out['X-Token'] = newToken;
       const newTwofa = r.headers.get('2fa-token');
