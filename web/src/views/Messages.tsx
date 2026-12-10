@@ -87,6 +87,7 @@ export default function MessagesView({ client }: { client: EDClient }) {
   const [box, setBox] = useState<string>('all');
   const [query, setQuery] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
+  const readerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [bodies, setBodies] = useState<Map<string, string>>(() => new Map());
   const [indexing, setIndexing] = useState(false);
@@ -95,6 +96,7 @@ export default function MessagesView({ client }: { client: EDClient }) {
   async function show(m: MessageResume) {
     setOpenKey(keyOf(m));
     setOpen(undefined);
+    readerRef.current?.scrollTo({ top: 0 });
     setOpenError('');
     try {
       setOpen(await client.message(m));
@@ -358,7 +360,7 @@ export default function MessagesView({ client }: { client: EDClient }) {
         )}
       </div>
 
-      <div className="mail-reader card">
+      <div className="mail-reader card" ref={readerRef}>
         {!openKey ? (
           <Empty icon="mail" title="Aucun message sélectionné" text="Choisis un message dans la liste pour le lire." />
         ) : (

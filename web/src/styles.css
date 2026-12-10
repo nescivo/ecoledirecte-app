@@ -1690,6 +1690,10 @@ input {
     display: block;
     position: sticky;
     top: 100px;
+    /* Lecture défilante à part (comme Outlook) : la fin d'un long message reste accessible. */
+    max-height: calc(100dvh - 124px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 24px 28px;
     min-height: 360px;
   }
