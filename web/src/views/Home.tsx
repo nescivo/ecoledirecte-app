@@ -4,7 +4,7 @@ import type { Tab } from '../App';
 import { boxInfo, kidColor, useDevoirs } from '../hooks';
 import { SafeHtml, useLoad } from '../util';
 import { Avatar, Check, Icon, Skeleton, Tag, fmtAvg, isoDay, num, parseDate, relDay, shortDate, tier, type IconName } from '../ui';
-import { currentPeriode, noteOn20 } from './Notes';
+import { currentPeriode, noteOn20 } from '../grades';
 
 function useNow(ms = 30_000) {
   const [now, setNow] = useState(() => new Date());
@@ -260,7 +260,7 @@ function LatestGrades({ notes, loading, error, onOpen }: { notes?: Note[]; loadi
               <span className="grade-text">
                 <strong>
                   {n.libelleMatiere}
-                  {isNew(n) && <span className="new-dot" aria-label="Nouvelle note" />}
+                  {isNew(n) && <span className="new-dot" role="img" aria-label="Nouvelle note" />}
                 </strong>
                 <span className="muted small">
                   {n.devoir || 'Évaluation'} · {shortDate(n.date)}

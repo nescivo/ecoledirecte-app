@@ -101,7 +101,7 @@ final class AppModel {
 
     // MARK: Couleurs des enfants
 
-    static let kidColors = ["#5652f0", "#e0457b", "#0d9488", "#d97706"]
+    static let kidColors = ["#5652f0", "#c92f68", "#0f766e", "#b45309"]
 
     func kidColor(_ eleveId: Int?) -> Color {
         guard let i = students.firstIndex(where: { $0.id == eleveId }) else { return .secondary }

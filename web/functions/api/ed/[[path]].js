@@ -2,9 +2,13 @@
 // Même rôle que server/edProxy.mjs : le navigateur ne peut pas appeler api.ecoledirecte.com (CORS).
 // Sans état : il ne stocke ni ne journalise aucun identifiant, jeton ou contenu.
 
+import { checkOrigin, checkRoute, isLoginPath, rateLimiter } from '../../../server/guard.mjs';
+
+// Limiteur propre à chaque instance : compléter par une règle « Rate limiting » dans Cloudflare (voir README).
+const limited = rateLimiter();
+
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
-const PATH_RE = /^[A-Za-z0-9_\-\/]+\.awp$/;
 const MAX_BODY = 64 * 1024;
 
 const json = (status, obj, extra = {}) =>
@@ -20,6 +24,13 @@ export async function onRequest({ request, env }) {
   if (!url.pathname.startsWith('/api/ed/')) return json(404, { code: 404, message: 'Introuvable' });
   const path = url.pathname.slice('/api/ed/'.length);
 
+  // Contrôles : origine, débit, chemin autorisé.
+  const refused = checkOrigin((n) => request.headers.get(n), url.origin, env.ALLOWED_ORIGINS || '');
+  if (refused) return json(403, { code: 403, message: refused });
+  if (limited(request.headers.get('cf-connecting-ip') || '', isLoginPath(path))) {
+    return json(429, { code: 429, message: 'Trop de requêtes. Veuillez patienter une minute.' }, { 'Retry-After': '60' });
+  }
+
   try {
     // 1) Cookie GTK, obligatoire avant le login.
     if (path === 'gtk' && request.method === 'GET') {
@@ -31,11 +42,13 @@ export async function onRequest({ request, env }) {
 
     // 2) Relais des appels API.
     if (request.method !== 'POST') return json(405, { code: 405, message: 'Method not allowed' });
-    if (!PATH_RE.test(path) || path.startsWith('/') || path.includes('..') || path.includes('//')) return json(400, { code: 400, message: 'Chemin invalide' });
+    const qs = new URLSearchParams(url.search);
+    const bad = checkRoute(path, qs);
+    if (bad) return json(400, { code: 400, message: bad });
+    if (Number(request.headers.get('content-length') || 0) > MAX_BODY) return json(413, { code: 413, message: 'Requête trop volumineuse' });
     const body = await request.text();
     if (body.length > MAX_BODY) return json(413, { code: 413, message: 'Requête trop volumineuse' });
 
-    const qs = new URLSearchParams(url.search);
     qs.set('v', ED_VERSION);
     const headers = {
       'User-Agent': USER_AGENT,

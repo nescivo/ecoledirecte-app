@@ -1,3 +1,4 @@
+import { DEMO_FLAG } from './demoFlag';
 // Mode démo : un compte parent fictif avec deux enfants et une année complète de données.
 // Tout est généré dans le navigateur (aucun appel réseau), de façon déterministe
 // et relative à la date du jour, pour que l'app paraisse « vivante » toute l'année.
@@ -193,12 +194,22 @@ function genNotes(child: Child, today: Date): NotesData {
       .map((s) => ({ codeMatiere: s.code, discipline: s.libelle, coef: s.coef, moyenne: avgOf(inP.filter((n) => n.codeMatiere === s.code)) }))
       .filter((d) => !isNaN(d.moyenne));
     const gen = disciplines.reduce((a, d) => a + d.moyenne * d.coef, 0) / (disciplines.reduce((a, d) => a + d.coef, 0) || 1);
+    // Moyennes de classe fictives, stables d'un affichage à l'autre.
+    const cls = (code: string) => {
+      const x = rng(hash(`${child.id}:${p.id}:${code}`));
+      const avg = 11.4 + x() * 2.6;
+      return { moyenneClasse: fr(Math.round(avg * 100) / 100), moyenneMin: fr(Math.round((avg - 5 - x() * 2) * 100) / 100), moyenneMax: fr(Math.round(Math.min(19.5, avg + 5 + x() * 2) * 100) / 100) };
+    };
     return {
       idPeriode: p.id,
       periode: p.label,
       cloture: today > p.end,
       ensembleMatieres: disciplines.length
-        ? { moyenneGenerale: fr(gen), disciplines: disciplines.map((d) => ({ ...d, moyenne: fr(d.moyenne) })) }
+        ? {
+            moyenneGenerale: fr(gen),
+            ...cls('GEN'),
+            disciplines: disciplines.map((d) => ({ ...d, moyenne: fr(d.moyenne), ...cls(d.codeMatiere) })),
+          }
         : undefined,
     };
   });
@@ -469,7 +480,7 @@ export class DemoClient extends EDClient {
   readonly isDemo: boolean = true;
   private today = new Date();
 
-  static readonly FLAG = 'ed-demo';
+  static readonly FLAG = DEMO_FLAG;
 
   constructor() {
     super();
@@ -493,21 +504,6 @@ export class DemoClient extends EDClient {
     return 'ok';
   }
 
-  static active() {
-    try {
-      return sessionStorage.getItem(DemoClient.FLAG) === '1';
-    } catch {
-      return false;
-    }
-  }
-
-  static forget() {
-    try {
-      sessionStorage.removeItem(DemoClient.FLAG);
-    } catch {
-      /* ignoré */
-    }
-  }
 
   private child(id: number) {
     return CHILDREN.find((c) => c.id === id) ?? CHILDREN[0];

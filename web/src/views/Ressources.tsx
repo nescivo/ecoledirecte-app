@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
+import { navigate, pathOf, useLocation } from '../router';
 import type { CloudNode, EDClient, Student } from '../api/ed';
 import { FileRow, fileSize, useLoad } from '../util';
 import { Empty, Icon, Skeleton, shortDate, type IconName } from '../ui';
@@ -116,7 +117,11 @@ function Block<T>({ title, icon, state, empty, children }: { title: string; icon
 
 /** Cloud de l'élève, en lecture seule : navigation dans les dossiers et téléchargement. */
 function Cloud({ client, eleve }: { client: EDClient; eleve: Student }) {
-  const [path, setPath] = useState<CloudNode[]>([]);
+  // Dossier ouvert gardé dans l'historique : le bouton Retour remonte d'un dossier.
+  const loc = useLocation();
+  const path = (Array.isArray(loc.state?.cloud) ? loc.state!.cloud : []) as Pick<CloudNode, 'id' | 'libelle'>[];
+  const setPath = (p: Pick<CloudNode, 'id' | 'libelle'>[]) =>
+    navigate(pathOf('ressources'), { state: p.length ? { cloud: p.map(({ id, libelle }) => ({ id, libelle })) } : undefined, keepScroll: true });
   const folder = path[path.length - 1];
   const state = useLoad(() => client.cloud(eleve.id, folder?.id), [client, eleve.id, folder?.id]);
   if (state.error) return null;

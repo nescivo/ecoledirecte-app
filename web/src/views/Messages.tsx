@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { navigate, pathOf, useLocation } from '../router';
 import type { EDClient, MessageDetail, MessageResume } from '../api/ed';
 import { createPortal } from 'react-dom';
 import { boxInfo, useMedia } from '../hooks';
@@ -35,7 +36,7 @@ function bucket(s: string) {
   return 'Plus ancien';
 }
 
-const keyOf = (m: MessageResume) => `${m.box}:${m.id}`;
+const keyOf = (m: MessageResume) => `${m.box ?? '-'}:${m.id}`;
 
 /** Minuscules sans accents : « reunion » trouve « Réunion ». */
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -81,9 +82,10 @@ const MAX_INDEX = 150;
 
 type Folder = { key: string; label: string; color?: string };
 
-export default function MessagesView({ client }: { client: EDClient }) {
+export default function MessagesView({ client, open: target }: { client: EDClient; open?: { box: string; id: string } }) {
   const { data, error, loading } = useLoad(() => client.messages(), [client]);
-  const [openKey, setOpenKey] = useState<string>();
+  // Le message ouvert vient de l'adresse : /messages/<boîte>/<id>.
+  const openKey = target ? `${target.box}:${target.id}` : undefined;
   const [open, setOpen] = useState<MessageDetail>();
   const [openError, setOpenError] = useState('');
   const [readKeys, setReadKeys] = useState<Set<string>>(new Set());
@@ -101,18 +103,41 @@ export default function MessagesView({ client }: { client: EDClient }) {
   const [indexing, setIndexing] = useState(false);
   const [wantIndex, setWantIndex] = useState(false);
 
-  async function show(m: MessageResume) {
-    setOpenKey(keyOf(m));
+  /**
+   * Ouvre un message : nouvelle entrée d'historique depuis la liste (le bouton Retour y revient),
+   * remplacement si un message est déjà affiché.
+   */
+  const loc = useLocation();
+  const fromList = !!loc.state?.fromList;
+  const show = (m: MessageResume) =>
+    navigate(pathOf('messages', m.box ?? '-', m.id), { replace: !!openKey, state: { fromList: openKey ? fromList : true }, keepScroll: true });
+  /** Ferme le message : retour à la liste (dans l'historique si on en vient, sinon en remplaçant l'adresse). */
+  const close = () => (fromList ? history.back() : navigate(pathOf('messages'), { replace: true }));
+
+  // Chargement du message désigné par l'adresse.
+  useEffect(() => {
+    if (!openKey || !data) return;
+    const m = data.items.find((x) => keyOf(x) === openKey);
+    let alive = true;
     setOpen(undefined);
-    readerRef.current?.scrollTo({ top: 0 });
     setOpenError('');
-    try {
-      setOpen(await client.message(m));
-      setReadKeys((s) => new Set(s).add(keyOf(m)));
-    } catch (e: any) {
-      setOpenError(e?.message ?? String(e));
+    readerRef.current?.scrollTo({ top: 0 });
+    if (!m) {
+      setOpenError('Ce message est introuvable. Il a peut-être été supprimé ou archivé.');
+      return;
     }
-  }
+    client.message(m).then(
+      (d) => {
+        if (!alive) return;
+        setOpen(d);
+        setReadKeys((s) => new Set(s).add(keyOf(m)));
+      },
+      (e) => alive && setOpenError(e?.message ?? String(e)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [openKey, data, client]);
 
   const all = data?.items ?? [];
   const boxes = data?.boxes ?? [];
@@ -160,13 +185,27 @@ export default function MessagesView({ client }: { client: EDClient }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantIndex, data]);
 
-  // Raccourcis : « / » ou Ctrl+E pour chercher (Gmail / Outlook), Échap pour effacer.
+  // Raccourcis : « / » ou Ctrl+E pour chercher (Gmail / Outlook) ; J / K message suivant / précédent ;
+  // Échap pour fermer le message ouvert.
+  const keys = useRef<{ step: (n: 1 | -1) => void; close: () => void; open: boolean }>();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName);
       if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e')) {
         e.preventDefault();
         searchRef.current?.focus();
+        return;
+      }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('[aria-modal="true"]')) return;
+      const k = keys.current;
+      if (!k) return;
+      if (e.key === 'j' || e.key === 'k') {
+        e.preventDefault();
+        k.step(e.key === 'j' ? 1 : -1);
+      } else if (e.key === 'Escape' && k.open) {
+        e.preventDefault();
+        k.close();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -207,20 +246,30 @@ export default function MessagesView({ client }: { client: EDClient }) {
 
   const pickFolder = (key: string) => {
     setBox(key);
-    setOpenKey(undefined);
+    if (openKey) navigate(pathOf('messages'), { replace: true });
   };
+
+  /** Message suivant (1) ou précédent (-1) dans la liste affichée. */
+  const step = (dir: 1 | -1) => {
+    const i = list.findIndex((m) => keyOf(m) === openKey);
+    const next = list[i < 0 ? 0 : Math.max(0, Math.min(list.length - 1, i + dir))];
+    if (next && keyOf(next) !== openKey) {
+      show(next);
+      requestAnimationFrame(() => {
+        const el = listRef.current?.querySelector<HTMLElement>('.mail-item.active');
+        el?.focus({ preventScroll: true });
+        el?.scrollIntoView({ block: 'nearest' });
+      });
+    }
+  };
+  keys.current = { step, close, open: !!openKey };
 
   /** ↑ / ↓ pour passer d'un message à l'autre, comme dans Outlook. */
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
     e.preventDefault();
-    const i = list.findIndex((m) => keyOf(m) === openKey);
-    const next = list[Math.max(0, Math.min(list.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
-    if (next && keyOf(next) !== openKey) {
-      show(next);
-      requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>('.mail-item.active')?.focus());
-    }
+    step(e.key === 'ArrowDown' ? 1 : -1);
   };
 
   const searchBox = (
@@ -363,7 +412,7 @@ export default function MessagesView({ client }: { client: EDClient }) {
           <Empty icon="mail" title="Aucun message sélectionné" text="Sélectionnez un message dans la liste pour l’afficher." />
         ) : (
           <>
-            <button className="btn btn-ghost btn-sm only-mobile back" onClick={() => setOpenKey(undefined)}>
+            <button className="btn btn-ghost btn-sm only-mobile back" onClick={close}>
               <Icon name="left" size={16} /> {current.label}
             </button>
             {openError ? (

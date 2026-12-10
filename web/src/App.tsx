@@ -1,18 +1,25 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { EDClient, type QCM, type Student } from './api/ed';
-import { DemoClient } from './api/demo';
-import { Avatar, Icon, ToastProvider, type IconName } from './ui';
+import { demoActive, forgetDemo, loadDemo } from './api/demoFlag';
+import { rememberEnabled, setRemember } from './api/offline';
+import { Avatar, Icon, ToastProvider, useToast, type IconName } from './ui';
+import { disableNotify, enableNotify, notifyEnabled, useNotifications } from './notify';
 import { kidColor } from './hooks';
 import HomeView from './views/Home';
-import NotesView from './views/Notes';
-import EdtView from './views/EmploiDuTemps';
-import DevoirsView from './views/Devoirs';
-import MessagesView from './views/Messages';
-import VieScolaireView from './views/VieScolaire';
-import DocumentsView from './views/Documents';
-import RessourcesView from './views/Ressources';
+import { Skeleton } from './ui';
+import { Palette, ShortcutsHelp } from './Palette';
 
-export type Tab = 'home' | 'notes' | 'edt' | 'devoirs' | 'messages' | 'vie' | 'documents' | 'ressources' | 'plus';
+// Rubriques chargées à la première ouverture : l'accueil s'affiche plus vite.
+const NotesView = lazy(() => import('./views/Notes'));
+const EdtView = lazy(() => import('./views/EmploiDuTemps'));
+const DevoirsView = lazy(() => import('./views/Devoirs'));
+const MessagesView = lazy(() => import('./views/Messages'));
+const VieScolaireView = lazy(() => import('./views/VieScolaire'));
+const DocumentsView = lazy(() => import('./views/Documents'));
+const RessourcesView = lazy(() => import('./views/Ressources'));
+import { PATHS, navigate, parsePath, useLocation, type Tab } from './router';
+
+export type { Tab };
 interface TabDef {
   id: Tab;
   label: string;
@@ -35,21 +42,30 @@ const ALL_TABS: TabDef[] = [
 ];
 const PLUS: TabDef = { id: 'plus', label: 'Plus', short: 'Plus', icon: 'more' };
 
-/** Session de l'onglet : reprise après un rechargement de la page. */
-function restoreClient(): EDClient | undefined {
-  if (DemoClient.active()) return new DemoClient();
-  return EDClient.restore();
-}
-
 export default function App() {
-  const [restored] = useState(restoreClient);
+  // Session reprise après un rechargement de la page (la démo est chargée à part).
+  const [restored] = useState(() => (demoActive() ? undefined : EDClient.restore()));
   const [client, setClient] = useState<EDClient>(() => restored ?? new EDClient());
   const [loggedIn, setLoggedIn] = useState(!!restored);
   const [notice, setNotice] = useState('');
+  const [resuming, setResuming] = useState(demoActive);
+  useEffect(() => {
+    if (!resuming) return;
+    loadDemo().then(
+      (c) => {
+        setClient(c);
+        setLoggedIn(true);
+        setResuming(false);
+      },
+      () => setResuming(false),
+    );
+  }, [resuming]);
 
   const logout = (message = '') => {
+    // Déconnexion volontaire : plus rien n'est gardé sur l'appareil.
+    if (!message) setRemember(false);
     EDClient.forget();
-    DemoClient.forget();
+    forgetDemo();
     try {
       sessionStorage.removeItem(UI_KEY);
     } catch {
@@ -60,6 +76,7 @@ export default function App() {
     setNotice(message);
   };
 
+  if (resuming) return null;
   if (!loggedIn)
     return (
       <Login
@@ -80,7 +97,7 @@ export default function App() {
 }
 
 const UI_KEY = 'ed-ui';
-function loadUi(): { tab?: Tab; student?: number } {
+function loadUi(): { student?: number } {
   try {
     return JSON.parse(sessionStorage.getItem(UI_KEY) ?? '{}');
   } catch {
@@ -96,6 +113,7 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
   const [id, setId] = useState('');
   const [pw, setPw] = useState('');
   const [showPw, setShowPw] = useState(false);
+  const [remember, setRememberBox] = useState(rememberEnabled);
   const [qcm, setQcm] = useState<QCM>();
   const [busy, setBusy] = useState<string | false>(false);
   const [error, setError] = useState('');
@@ -115,6 +133,7 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
   const submit = (e: FormEvent) => {
     e.preventDefault();
     run('login', async () => {
+      setRemember(remember);
       const r = await client.login(id.trim(), pw);
       if (r === 'ok') onDone();
       else setQcm(await client.getQCM());
@@ -123,7 +142,7 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
 
   const demo = () =>
     run('demo', async () => {
-      const c = new DemoClient();
+      const c = await loadDemo();
       await c.login();
       onDone(c);
     });
@@ -174,6 +193,13 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
                   >
                     <Icon name={showPw ? 'eyeOff' : 'eye'} size={18} />
                   </button>
+                </span>
+              </label>
+              <label className="remember">
+                <input type="checkbox" checked={remember} onChange={(e) => setRememberBox(e.target.checked)} />
+                <span>
+                  Rester connecté sur cet appareil
+                  <small className="muted">La session et les dernières données sont gardées pour un accès rapide, même hors ligne. À éviter sur un ordinateur partagé.</small>
                 </span>
               </label>
               <button className="btn btn-primary btn-lg" disabled={!!busy}>
@@ -236,18 +262,26 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
   const [student, setStudent] = useState<Student | undefined>(() => students.find((s) => s.id === ui.student) ?? students[0]);
   // Onglets proposés par l'établissement pour l'élève affiché.
   const TABS = ALL_TABS.filter((t) => !t.module || client.moduleEnabled(t.module, student?.id));
-  const [tab, setTab] = useState<Tab>(() => (TABS.some((t) => t.id === ui.tab) || ui.tab === 'plus' ? ui.tab! : 'home'));
   const mobileTabs = [...TABS.filter((t) => !t.more), PLUS];
   const moreTabs = TABS.filter((t) => t.more);
 
-  // Onglet et enfant retenus pour le rechargement de la page.
+  // La page affichée vient de l'adresse (bouton Retour, liens partageables).
+  const loc = useLocation();
+  const route = parsePath(loc.path);
+  const tab: Tab = route.tab === 'plus' || TABS.some((t) => t.id === route.tab) ? route.tab : 'home';
+  const setTab = (t: Tab) => navigate(PATHS[t]);
+  useEffect(() => {
+    if (!route.known || tab !== route.tab) navigate(PATHS[tab], { replace: true });
+  }, [route.known, route.tab, tab]);
+
+  // Enfant retenu pour le rechargement de la page.
   useEffect(() => {
     try {
-      sessionStorage.setItem(UI_KEY, JSON.stringify({ tab, student: student?.id }));
+      sessionStorage.setItem(UI_KEY, JSON.stringify({ student: student?.id }));
     } catch {
       /* ignoré */
     }
-  }, [tab, student]);
+  }, [student]);
 
   // Session expirée côté EcoleDirecte : retour à l'écran de connexion avec un message.
   useEffect(() => {
@@ -257,12 +291,87 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
     };
   }, [client, onLogout]);
   const [refreshKey, setRefreshKey] = useState(0);
+  // Bandeau « hors ligne » quand les données viennent de l'appareil.
+  const [offlineSince, setOfflineSince] = useState<number>();
+  useEffect(() => {
+    client.onOffline = (t) => setOfflineSince((cur) => (cur ? Math.min(cur, t) : t));
+    const back = () => {
+      if (offlineSince === undefined) return;
+      setOfflineSince(undefined);
+      client.clearCache();
+      setRefreshKey((k) => k + 1);
+    };
+    window.addEventListener('online', back);
+    return () => {
+      client.onOffline = undefined;
+      window.removeEventListener('online', back);
+    };
+  }, [client, offlineSince]);
   const a = client.account!;
   const current = TABS.find((t) => t.id === tab) ?? (tab === 'plus' ? PLUS : TABS[0]);
+  useEffect(() => {
+    document.title = `${current.label} · Mon École`;
+  }, [current.label]);
 
   const refresh = () => {
     client.clearCache();
     setRefreshKey((k) => k + 1);
+  };
+
+  // Recherche globale (⌘K / Ctrl+K), aide (?) et raccourcis « G puis lettre ».
+  const [palette, setPalette] = useState(false);
+  const [help, setHelp] = useState(false);
+  useEffect(() => {
+    let g = 0;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(el?.tagName) || el?.isContentEditable;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPalette((v) => !v);
+        return;
+      }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === '?') {
+        e.preventDefault();
+        setHelp(true);
+        return;
+      }
+      if (e.key.toLowerCase() === 'g') {
+        g = Date.now();
+        return;
+      }
+      if (Date.now() - g < 1200) {
+        const target = ({ a: 'home', n: 'notes', e: 'edt', d: 'devoirs', m: 'messages', v: 'vie' } as Record<string, Tab>)[e.key.toLowerCase()];
+        g = 0;
+        if (target && TABS.some((t) => t.id === target)) {
+          e.preventDefault();
+          setTab(target);
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [TABS.length]);
+
+  // Notifications (nouveaux messages, notes, devoirs), sans serveur.
+  const toast = useToast();
+  const [notify, setNotify] = useState(notifyEnabled);
+  useNotifications(client, notify, (al) => toast({ text: `${al.title} · ${al.body}`, action: { label: 'Voir', run: () => navigate(al.url) } }));
+  const toggleNotify = async () => {
+    if (notify) {
+      disableNotify();
+      setNotify(false);
+      toast({ text: 'Notifications désactivées' });
+      return;
+    }
+    const problem = await enableNotify();
+    if (problem) toast({ text: problem, tone: 'error' });
+    else {
+      setNotify(true);
+      toast({ text: 'Notifications activées : nouveaux messages, notes et devoirs, tant que le site est ouvert.', tone: 'ok' });
+    }
   };
 
   const content = !student && tab !== 'messages' && tab !== 'plus' ? (
@@ -274,7 +383,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
   ) : tab === 'edt' ? (
     <EdtView client={client} eleve={student!} />
   ) : tab === 'devoirs' ? (
-    <DevoirsView client={client} eleve={student!} />
+    <DevoirsView client={client} eleve={student!} seances={route.rest[0] === 'seances'} />
   ) : tab === 'vie' ? (
     <VieScolaireView client={client} eleve={student!} />
   ) : tab === 'documents' ? (
@@ -282,9 +391,9 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
   ) : tab === 'ressources' ? (
     <RessourcesView client={client} eleve={student!} />
   ) : tab === 'plus' ? (
-    <PlusView tabs={moreTabs} go={setTab} client={client} onLogout={() => onLogout()} />
+    <PlusView tabs={moreTabs} go={setTab} client={client} onLogout={() => onLogout()} notify={notify} onToggleNotify={toggleNotify} />
   ) : (
-    <MessagesView client={client} />
+    <MessagesView client={client} open={route.rest.length >= 2 ? { box: route.rest[0], id: route.rest[1] } : undefined} />
   );
 
   return (
@@ -351,19 +460,47 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
           )}
           {tab === 'messages' && <div id="topbar-search" className="topbar-search" />}
           <div className="topbar-actions">
+            <button className="icon-btn" onClick={() => setPalette(true)} aria-label="Recherche globale" title="Rechercher (⌘K)">
+              <Icon name="search" />
+            </button>
+            {!client.isDemo && (
+              <button className="icon-btn hide-sm" onClick={toggleNotify} aria-pressed={notify} aria-label={notify ? 'Désactiver les notifications' : 'Activer les notifications'} title={notify ? 'Notifications activées' : 'Activer les notifications'}>
+                <Icon name={notify ? 'bell' : 'bellOff'} />
+              </button>
+            )}
             <button className="icon-btn" onClick={refresh} aria-label="Actualiser" title="Actualiser">
               <Icon name="refresh" />
-            </button>
-            <button className="icon-btn only-mobile" onClick={() => onLogout()} aria-label="Déconnexion" title="Déconnexion">
-              <Icon name="logout" />
             </button>
           </div>
         </header>
 
+        {offlineSince !== undefined && (
+          <div className="offline-bar" role="status">
+            <Icon name="cloud" size={16} />
+            <span>
+              Hors ligne · données du{' '}
+              {new Date(offlineSince).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+            </span>
+            <button className="btn btn-ghost btn-sm" onClick={() => { setOfflineSince(undefined); refresh(); }}>
+              Réessayer
+            </button>
+          </div>
+        )}
         <main className={`content ${tab === 'messages' ? 'content-mail' : ''}`} key={`${tab}-${student?.id}-${refreshKey}`}>
-          {content}
+          <Suspense
+            fallback={
+              <div className="stack">
+                <Skeleton rows={3} />
+              </div>
+            }
+          >
+            {content}
+          </Suspense>
         </main>
       </div>
+
+      {palette && <Palette client={client} student={student} tabs={TABS} onClose={() => setPalette(false)} />}
+      {help && <ShortcutsHelp onClose={() => setHelp(false)} />}
 
       {/* Barre d'onglets (mobile) */}
       <nav className="tabbar glass" aria-label="Navigation principale">
@@ -382,7 +519,21 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
 }
 
 /** « Plus » (mobile) : les rubriques qui ne tiennent pas dans la barre d'onglets. */
-function PlusView({ tabs, go, client, onLogout }: { tabs: TabDef[]; go: (t: Tab) => void; client: EDClient; onLogout: () => void }) {
+function PlusView({
+  tabs,
+  go,
+  client,
+  onLogout,
+  notify,
+  onToggleNotify,
+}: {
+  tabs: TabDef[];
+  go: (t: Tab) => void;
+  client: EDClient;
+  onLogout: () => void;
+  notify: boolean;
+  onToggleNotify: () => void;
+}) {
   const a = client.account!;
   return (
     <div className="stack">
@@ -409,6 +560,17 @@ function PlusView({ tabs, go, client, onLogout }: { tabs: TabDef[]; go: (t: Tab)
             <span className="muted small">{client.isParent ? 'Compte parent' : 'Compte élève'}{a.nomEtablissement ? ` · ${a.nomEtablissement}` : ''}</span>
           </div>
         </div>
+        {!client.isDemo && (
+          <button className="list-row link-row" onClick={onToggleNotify} role="switch" aria-checked={notify}>
+            <span className="row-icon k-info">
+              <Icon name={notify ? 'bell' : 'bellOff'} size={18} />
+            </span>
+            <div className="row-body">
+              <strong>Notifications</strong>
+              <span className="muted small">{notify ? 'Activées : nouveaux messages, notes et devoirs' : 'Désactivées'}</span>
+            </div>
+          </button>
+        )}
         <button className="list-row link-row danger" onClick={onLogout}>
           <span className="row-icon">
             <Icon name="logout" size={18} />

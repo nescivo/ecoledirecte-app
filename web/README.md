@@ -1,7 +1,7 @@
 # Mon École — client web EcoleDirecte (non officiel)
 
-Prototype web (React + Vite) pour tester l'API EcoleDirecte avant l'app iOS.
-Comptes élève et parent (choix de l'enfant) : notes, emploi du temps, devoirs, messagerie.
+Site web (React + Vite) et application installable. Comptes élève et parent (choix de l'enfant) :
+notes, emploi du temps, devoirs, messagerie, vie scolaire, documents, ressources.
 
 ## Lancer en local
 
@@ -16,23 +16,71 @@ Le bouton « Essayer avec un compte démo » de l'écran de connexion ouvre un c
 (2 enfants, notes sur l'année, emploi du temps, devoirs, messages). Les données sont générées dans
 le navigateur (`src/api/demo.ts`), sans aucun appel à EcoleDirecte.
 
-### Session
+### Session et « Rester connecté »
 
-La session est conservée dans l'onglet (`sessionStorage`) : un rechargement de page ne déconnecte pas.
-Elle disparaît à la fermeture de l'onglet ou à la déconnexion. Le mot de passe n'est jamais stocké.
+Par défaut, la session reste dans l'onglet (`sessionStorage`) : un rechargement ne déconnecte pas, la
+fermeture de l'onglet si. Si la case « Rester connecté sur cet appareil » est cochée à la connexion :
+
+- les jetons de session sont gardés dans `localStorage` ;
+- les dernières données consultées sont gardées sur l'appareil (IndexedDB), pour un affichage immédiat
+  et une consultation hors ligne (bandeau « Hors ligne » et bouton Réessayer).
+
+La déconnexion efface tout. Le mot de passe n'est jamais stocké, dans aucun cas.
+
+## Fonctions du site
+
+- **Une adresse par page** (`/notes`, `/agenda`, `/messages/<boîte>/<id>`, `/devoirs/seances`…) :
+  bouton Retour, rechargement et liens partageables. Routeur maison dans `src/router.ts`.
+- **Application installable** (PWA) : `public/manifest.webmanifest`, icônes dans `public/icons/`
+  (régénérées depuis `icon.svg` par `npm run icons`), service worker `public/sw.js`. Le service worker
+  met en cache l'interface seulement ; il ne touche jamais aux appels `/api/`.
+- **Recherche globale** : ⌘K (Ctrl+K) parmi les rubriques, messages, devoirs, notes et documents.
+  `?` affiche la liste des raccourcis (`G` puis `A`/`N`/`E`/`D`/`M`/`V`, `/`, `J`/`K`, Échap…).
+- **Notes** : moyennes de classe par matière, simulateur de note (n'est pas enregistré), impression.
+- **Emploi du temps** : export `.ics` des 4 prochaines semaines (cours et contrôles) pour un agenda.
+- **Notifications** : réglage dans l'onglet Plus (ou la cloche). Elles fonctionnent **uniquement
+  pendant que le site est ouvert** (vérification toutes les 15 minutes, dans le navigateur). Des
+  notifications site fermé demanderaient un serveur qui garde les jetons de session de chaque
+  utilisateur pour interroger EcoleDirecte à sa place : ce n'est volontairement pas fait.
 
 ## Architecture
 
 - `src/api/ed.ts` : client API (login, GTK, double authentification, endpoints). Référence pour le portage Swift.
+- `src/api/offline.ts` : choix du stockage de session et cache hors ligne.
 - `server/edProxy.mjs` : proxy sans état vers `api.ecoledirecte.com` (le navigateur ne peut pas l'appeler à cause de CORS).
-  Il ne relaie que des chemins `*.awp` et ne stocke ni ne journalise rien.
-- `src/views/` : un écran par fonctionnalité.
+  Il ne stocke ni ne journalise rien. Même logique côté Cloudflare dans `functions/api/ed/[[path]].js`.
+- `server/guard.mjs` : protections communes aux deux proxys (voir ci-dessous).
+- `server/headers.mjs` : en-têtes de sécurité (CSP, etc.). `npm run headers` régénère `public/_headers`
+  pour Cloudflare Pages ; à relancer après toute modification.
+- `src/views/` : un écran par fonctionnalité, chargés à la demande.
 - Le HTML venant d'EcoleDirecte (devoirs, messages) est nettoyé avec DOMPurify.
+
+### Protection du relais
+
+Le relais refuse :
+
+- les requêtes qui ne viennent pas du site lui-même (en-tête `X-Mon-Ecole`, `Sec-Fetch-Site`, `Origin`) ;
+- les chemins, verbes et paramètres qui ne figurent pas dans la liste de ceux utilisés par le site ;
+- au-delà de 240 requêtes par minute et par adresse IP (12 pour la connexion).
+
+Sur Cloudflare, cette limite est gardée en mémoire par instance : pour une limite stricte, ajouter une
+règle **Security → WAF → Rate limiting rules** sur le chemin `/api/ed/login.awp` (offre gratuite).
 
 ## Variables d'environnement
 
-- `ED_VERSION` : paramètre `v=` envoyé à l'API (défaut `4.75.0`). À aligner sur la version du site officiel si l'API refuse les requêtes.
+- `ED_VERSION` : paramètre `v=` envoyé à l'API (défaut `8.1.0`). À aligner sur la version du site officiel si l'API refuse les requêtes.
 - `ED_BASE` : URL de base de l'API (utile pour tester avec un serveur factice).
+- `ALLOWED_ORIGINS` : autres origines autorisées à utiliser le relais, séparées par des virgules
+  (ex. `https://ecole.exemple.fr`). Inutile si le site et le relais sont à la même adresse.
+- `TRUST_PROXY` : `0` pour ignorer les en-têtes `X-Forwarded-*` (serveur Node exposé directement).
+
+## Tests
+
+    npm test                                  # tests unitaires du relais
+    npm run build && npm run test:e2e         # parcours complets dans Chromium + accessibilité (axe)
+
+Les tests de bout en bout lancent un faux serveur EcoleDirecte (`tests/mock-ed.mjs`) : aucun vrai compte
+n'est utilisé. Ils tournent aussi automatiquement sur GitHub (`.github/workflows/web.yml`) à chaque push.
 
 ## Avertissement
 

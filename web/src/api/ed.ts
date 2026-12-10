@@ -2,6 +2,11 @@
 // https://github.com/EduWireApps/ecoledirecte-api-docs). Les formats peuvent changer.
 // Ce fichier sert aussi de référence pour le portage Swift de l'app iOS.
 
+import { isNetworkError, offline, sessionStore } from './offline';
+
+/** En-tête propre à l'application, exigé par le proxy (voir server/guard.mjs). */
+const APP_HEADER = 'X-Mon-Ecole';
+
 export class EDError extends Error {
   constructor(public code: number, message: string) {
     super(message);
@@ -110,12 +115,32 @@ export class EDClient {
   private memo<T>(key: string, fn: () => Promise<T>): Promise<T> {
     let p = this.cache.get(key) as Promise<T> | undefined;
     if (!p) {
-      p = fn();
+      // Hors ligne : dernière version gardée sur l'appareil (si « Rester connecté »).
+      const stored = `${this.account?.id ?? 0}:${key}`;
+      p = fn().then(
+        (v) => {
+          if (!this.isDemo) offline.put(stored, v);
+          return v;
+        },
+        async (e) => {
+          if (!this.isDemo && isNetworkError(e)) {
+            const saved = await offline.get<T>(stored);
+            if (saved) {
+              this.onOffline?.(saved.t);
+              return saved.v;
+            }
+          }
+          throw e;
+        },
+      );
       this.cache.set(key, p);
       p.catch(() => this.cache.delete(key));
     }
     return p;
   }
+
+  /** Données affichées depuis l'appareil faute de réseau (`since` : date de la copie). */
+  onOffline?: (since: number) => void;
   readonly isDemo: boolean = false;
 
   /** Appelé quand EcoleDirecte signale une session expirée (520/525). */
@@ -128,7 +153,7 @@ export class EDClient {
   private persist() {
     if (!this.account) return;
     try {
-      sessionStorage.setItem(
+      sessionStore()?.setItem(
         EDClient.STORAGE_KEY,
         JSON.stringify({
           token: this.token,
@@ -147,7 +172,7 @@ export class EDClient {
   /** Recrée un client à partir de la session de l'onglet, s'il y en a une. */
   static restore(): EDClient | undefined {
     try {
-      const raw = sessionStorage.getItem(EDClient.STORAGE_KEY);
+      const raw = sessionStore()?.getItem(EDClient.STORAGE_KEY);
       if (!raw) return undefined;
       const s = JSON.parse(raw);
       const c = new EDClient();
@@ -166,9 +191,11 @@ export class EDClient {
   static forget() {
     try {
       sessionStorage.removeItem(EDClient.STORAGE_KEY);
+      localStorage.removeItem(EDClient.STORAGE_KEY);
     } catch {
       /* ignoré */
     }
+    offline.clear();
   }
 
   clearCache() {
@@ -177,7 +204,7 @@ export class EDClient {
 
   private async ensureGtk() {
     if (this.gtk) return;
-    const r = await fetch('/api/ed/gtk');
+    const r = await fetch('/api/ed/gtk', { headers: { [APP_HEADER]: '1' } });
     if (!r.ok) throw new EDError(r.status, 'Impossible de contacter EcoleDirecte');
     const j = await r.json();
     this.gtk = j.gtk ?? '';
@@ -196,7 +223,7 @@ export class EDClient {
   }
 
   private async rawCall<T>(path: string, query: string, body: object, auth: boolean): Promise<EDResponse<T>> {
-    const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
+    const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded', [APP_HEADER]: '1' };
     if (this.token) headers['X-Token'] = this.token;
     if (this.gtk) headers['X-Gtk'] = this.gtk;
     if (this.cookie) headers['X-Ed-Cookie'] = this.cookie;
@@ -523,7 +550,7 @@ export class EDClient {
         q.set('anneeArchive', f.archive);
       }
       if (f.anneeMessages) q.set('anneeMessages', f.anneeMessages);
-      const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
+      const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded', [APP_HEADER]: '1' };
       if (this.token) headers['X-Token'] = this.token;
       if (this.gtk) headers['X-Gtk'] = this.gtk;
       if (this.cookie) headers['X-Ed-Cookie'] = this.cookie;
@@ -677,7 +704,20 @@ export interface Periode {
   cloture?: boolean;
   ensembleMatieres?: {
     moyenneGenerale?: string;
-    disciplines?: { codeMatiere: string; discipline: string; moyenne?: string; coef?: number; groupeMatiere?: boolean }[];
+    /** Moyennes de la classe (si l'établissement les publie). */
+    moyenneClasse?: string;
+    moyenneMin?: string;
+    moyenneMax?: string;
+    disciplines?: {
+      codeMatiere: string;
+      discipline: string;
+      moyenne?: string;
+      moyenneClasse?: string;
+      moyenneMin?: string;
+      moyenneMax?: string;
+      coef?: number;
+      groupeMatiere?: boolean;
+    }[];
   };
 }
 

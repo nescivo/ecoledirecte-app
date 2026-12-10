@@ -2,14 +2,17 @@
 // Nécessaire car le navigateur ne peut pas appeler api.ecoledirecte.com directement (CORS).
 // Il est sans état : il ne stocke ni ne journalise aucun identifiant, token ou contenu.
 
+import { checkOrigin, checkRoute, isLoginPath, rateLimiter } from './guard.mjs';
+
 const ED_BASE = process.env.ED_BASE || 'https://api.ecoledirecte.com/v3';
 const ED_VERSION = process.env.ED_VERSION || '8.1.0';
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
-// Seuls des chemins d'endpoint EcoleDirecte (.awp) sont relayés.
-const PATH_RE = /^[A-Za-z0-9_\-\/]+\.awp$/;
 const MAX_BODY = 64 * 1024;
+const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS || '';
+// Derrière un proxy (Codespaces, hébergeur), l'adresse du client est dans X-Forwarded-For.
+const TRUST_PROXY = process.env.TRUST_PROXY !== '0';
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -35,9 +38,23 @@ function sendJson(res, status, obj, extraHeaders = {}) {
 
 /** Middleware compatible Connect (Vite) et http natif. */
 export function edProxy() {
+  const limited = rateLimiter();
   return async function handler(req, res, next) {
     const url = new URL(req.url, 'http://local');
     if (!url.pathname.startsWith('/api/ed/')) return next ? next() : false;
+    const path = url.pathname.slice('/api/ed/'.length);
+
+    // Contrôles : origine, débit, chemin autorisé.
+    const get = (name) => {
+      const v = req.headers[name];
+      return Array.isArray(v) ? v[0] : v;
+    };
+    const proto = (TRUST_PROXY && get('x-forwarded-proto')?.split(',')[0].trim()) || 'http';
+    const host = (TRUST_PROXY && get('x-forwarded-host')) || get('host') || '';
+    const refused = checkOrigin(get, `${proto}://${host}`, ALLOWED_ORIGINS);
+    if (refused) return sendJson(res, 403, { code: 403, message: refused });
+    const ip = (TRUST_PROXY && get('x-forwarded-for')?.split(',')[0].trim()) || req.socket?.remoteAddress || '';
+    if (limited(ip, isLoginPath(path))) return sendJson(res, 429, { code: 429, message: 'Trop de requêtes. Veuillez patienter une minute.' }, { 'Retry-After': '60' });
 
     try {
       // 1) Récupération du cookie GTK, obligatoire avant le login.
@@ -55,11 +72,9 @@ export function edProxy() {
 
       // 2) Relais générique des appels API.
       if (req.method !== 'POST') return sendJson(res, 405, { code: 405, message: 'Method not allowed' });
-      const path = url.pathname.slice('/api/ed/'.length);
-      if (!PATH_RE.test(path) || path.includes('..')) {
-        return sendJson(res, 400, { code: 400, message: 'Chemin invalide' });
-      }
       const qs = new URLSearchParams(url.search);
+      const bad = checkRoute(path, qs);
+      if (bad) return sendJson(res, 400, { code: 400, message: bad });
       qs.set('v', ED_VERSION);
 
       const headers = {

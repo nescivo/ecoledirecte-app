@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Cours, EDClient, Student } from '../api/ed';
-import { useLoad } from '../util';
-import { Empty, ErrorBox, Icon, Skeleton, isoDay, parseDate } from '../ui';
+import type { Cours, DevoirResume, EDClient, Student } from '../api/ed';
+import { saveBlob, useLoad } from '../util';
+import { buildIcs } from '../ics';
+import { Empty, ErrorBox, Icon, Skeleton, isoDay, parseDate, useToast } from '../ui';
 
 export function mondayOf(d: Date) {
   const m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -141,6 +142,28 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepDay(dx < 0 ? 1 : -1);
   };
 
+  // Export .ics : quatre semaines à partir de la semaine affichée, avec les contrôles prévus.
+  const [exporting, setExporting] = useState(false);
+  const toast = useToast();
+  const exportIcs = async () => {
+    setExporting(true);
+    try {
+      const fin = addDays(monday, 27);
+      const cours = await client.emploiDuTemps(eleve.id, monday, fin);
+      const devoirs = client.moduleEnabled('CAHIER_DE_TEXTES', eleve.id) ? await client.devoirs(eleve.id).catch(() => ({})) : {};
+      const controles = Object.entries(devoirs as Record<string, DevoirResume[]>).flatMap(([date, list]) =>
+        list.filter((d) => d.interrogation && date >= isoDay(monday) && date <= isoDay(fin)).map((d) => ({ ...d, date })),
+      );
+      const ics = buildIcs({ name: `Emploi du temps — ${eleve.prenom}`, eleveId: eleve.id, cours, controles });
+      saveBlob(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), `Emploi du temps ${eleve.prenom} ${isoDay(monday)}.ics`);
+      toast({ text: `${cours.length} cours exportés${controles.length ? ` et ${controles.length} contrôle${controles.length > 1 ? 's' : ''}` : ''}, sur 4 semaines.`, tone: 'ok' });
+    } catch (e: any) {
+      toast({ text: `Export impossible : ${e?.message ?? e}`, tone: 'error' });
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const label = `${monday.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – ${addDays(monday, 4).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`;
   const isThisWeek = isoDay(mondayOf(today)) === isoDay(monday);
 
@@ -178,6 +201,10 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
             />
           )}
         </div>
+        <button className="btn btn-ghost btn-sm export-btn" onClick={exportIcs} disabled={exporting} title="Exporter 4 semaines vers un agenda (fichier .ics)">
+          {exporting ? <span className="spinner" /> : <Icon name="calendarPlus" size={16} />}
+          <span className="hide-sm">Exporter</span>
+        </button>
       </div>
 
       {/* Mobile : bandeau des jours + journée */}

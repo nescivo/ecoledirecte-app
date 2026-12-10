@@ -4,6 +4,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { edProxy } from './edProxy.mjs';
+import { SECURITY_HEADERS } from './headers.mjs';
 
 const DIST = resolve(fileURLToPath(new URL('../dist', import.meta.url)));
 const PORT = Number(process.env.PORT || 3000);
@@ -15,6 +16,8 @@ const MIME = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+  '.txt': 'text/plain; charset=utf-8',
 };
 const proxy = edProxy();
 
@@ -34,10 +37,11 @@ http
     }
     try {
       const data = await readFile(file);
+      const ext = extname(file);
       res.writeHead(200, {
-        'Content-Type': MIME[extname(file)] || 'application/octet-stream',
-        'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
+        ...SECURITY_HEADERS,
+        'Content-Type': MIME[ext] || 'application/octet-stream',
+        'Cache-Control': file.includes(`${DIST}/assets/`) ? 'public, max-age=31536000, immutable' : 'no-cache',
       });
       res.end(data);
     } catch {

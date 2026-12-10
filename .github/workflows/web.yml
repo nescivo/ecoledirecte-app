@@ -1,0 +1,39 @@
+name: Site web
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/web.yml']
+  pull_request:
+    paths: ['web/**', '.github/workflows/web.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: En-têtes de sécurité à jour
+        run: |
+          npm run headers
+          git diff --exit-code -- public/_headers
+      - name: Tests unitaires
+        run: npm test
+      - name: Compilation
+        run: npm run build
+      - name: Navigateur de test
+        run: npx playwright install --with-deps chromium
+      - name: Tests de bout en bout et accessibilité
+        run: npm run test:e2e

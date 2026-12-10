@@ -4,6 +4,7 @@ import type { DevoirsJour, EDClient, Student } from '../api/ed';
 import { b64decode } from '../api/ed';
 import { useDevoirs } from '../hooks';
 import { FileRow, SafeHtml, fileSize, useLoad } from '../util';
+import { navigate, pathOf } from '../router';
 import { Check, Empty, ErrorBox, Icon, Skeleton, isoDay, parseDate, relDay, shortDate } from '../ui';
 
 type Filter = 'todo' | 'all' | 'tests';
@@ -15,8 +16,9 @@ function inDays(date: string) {
 
 type Mode = 'devoirs' | 'seances';
 
-export default function DevoirsPage({ client, eleve }: { client: EDClient; eleve: Student }) {
-  const [mode, setMode] = useState<Mode>('devoirs');
+export default function DevoirsPage({ client, eleve, seances }: { client: EDClient; eleve: Student; seances?: boolean }) {
+  const mode: Mode = seances ? 'seances' : 'devoirs';
+  const setMode = (m: Mode) => navigate(m === 'seances' ? pathOf('devoirs', 'seances') : pathOf('devoirs'), { replace: true });
   return (
     <div className="stack">
       <div className="list-tabs page-tabs" role="tablist">
@@ -96,7 +98,7 @@ function DevoirsView({ client, eleve }: { client: EDClient; eleve: Student }) {
             </span>
           </span>
         </div>
-        <div className="bar" aria-label={`${pct} % des devoirs faits`}>
+        <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Devoirs faits">
           <span style={{ width: `${pct}%` }} />
         </div>
       </section>

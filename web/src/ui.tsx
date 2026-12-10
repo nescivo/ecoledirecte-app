@@ -195,6 +195,43 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 11v5.5M12 7.6v.1" />
     </>
   ),
+  bell: (
+    <>
+      <path d="M6 8.5a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 14.5 6 8.5Z" />
+      <path d="M10 20a2.2 2.2 0 0 0 4 0" />
+    </>
+  ),
+  bellOff: (
+    <>
+      <path d="M8.7 3.6A6 6 0 0 1 18 8.5c0 2.6.5 4.4 1 5.6M17 16H3.5S6 14.5 6 8.5c0-.6.1-1.2.3-1.8" />
+      <path d="M10 20a2.2 2.2 0 0 0 4 0M3 3l18 18" />
+    </>
+  ),
+  printer: (
+    <>
+      <path d="M7 8V3h10v5" />
+      <rect x="3" y="8" width="18" height="9" rx="2" />
+      <path d="M7 14h10v7H7z" />
+    </>
+  ),
+  calendarPlus: (
+    <>
+      <rect x="3" y="4.5" width="18" height="16.5" rx="3" />
+      <path d="M3 9.5h18M8 2.5v4M16 2.5v4M12 12.5v5M9.5 15h5" />
+    </>
+  ),
+  keyboard: (
+    <>
+      <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
+      <path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8" />
+    </>
+  ),
+  calculator: (
+    <>
+      <rect x="4.5" y="2.5" width="15" height="19" rx="2.5" />
+      <path d="M8 6.5h8M8 11h.01M12 11h.01M16 11h.01M8 14.5h.01M12 14.5h.01M16 14.5h.01M8 18h4M16 18h.01" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;
@@ -380,7 +417,8 @@ export function Ring({ value, size = 120 }: { value: number; size?: number }) {
 // ---------- Identité des enfants ----------
 
 /** Couleur d'identité par enfant (ordre fixe ; toujours accompagnée du prénom). */
-export const KID_COLORS = ['#5652f0', '#e0457b', '#0d9488', '#d97706'];
+// Couleurs assez foncées pour un texte blanc lisible (contraste AA).
+export const KID_COLORS = ['#5652f0', '#c92f68', '#0f766e', '#b45309'];
 
 export function Tag({ label, color }: { label: string; color?: string }) {
   return (
