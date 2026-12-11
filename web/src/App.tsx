@@ -109,6 +109,14 @@ function loadUi(): { student?: number } {
 // Connexion
 // ---------------------------------------------------------------------------
 
+const LANDING_FEATURES: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'award', title: 'Notes et moyennes', text: 'Moyennes par matière et de classe, simulateur de note.' },
+  { icon: 'calendar', title: 'Devoirs et emploi du temps', text: 'La semaine d’un coup d’œil, export vers votre agenda.' },
+  { icon: 'mail', title: 'Messagerie', text: 'Recherche, pièces jointes, tous les échanges au même endroit.' },
+  { icon: 'users', title: 'Plusieurs enfants', text: 'Passez de l’un à l’autre en un geste.' },
+  { icon: 'cloud', title: 'Installable, même hors ligne', text: 'S’ajoute à l’écran d’accueil comme une vraie application.' },
+];
+
 function Login({ client, notice, onDone }: { client: EDClient; notice: string; onDone: (c?: EDClient) => void }) {
   const [id, setId] = useState('');
   const [pw, setPw] = useState('');
@@ -158,17 +166,50 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
   return (
     <div className="login-page">
       <div className="mesh" aria-hidden="true" />
-      <main className="login-card glass">
+      <header className="landing-hero">
         <div className="brand">
           <span className="brand-mark">
             <Icon name="sparkle" size={22} />
           </span>
           <span className="side-label">Mon École</span>
         </div>
+        <h1>
+          EcoleDirecte, <span className="accent-text">en plus clair.</span>
+        </h1>
+        <p className="lede">
+          Notes, devoirs, emploi du temps et messages réunis dans une interface simple et rapide, sur téléphone comme
+          sur ordinateur. Avec vos identifiants EcoleDirecte habituels.
+        </p>
+      </header>
 
+      <section className="landing-more" aria-label="Présentation">
+        <ul className="features">
+          {LANDING_FEATURES.map((f) => (
+            <li key={f.title}>
+              <span className="feature-icon">
+                <Icon name={f.icon} size={18} />
+              </span>
+              <span>
+                <b>{f.title}</b>
+                <span className="muted">{f.text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <h2 className="landing-h2">Comment ça marche</h2>
+        <ol className="steps">
+          <li>Connectez-vous avec votre identifiant et votre mot de passe EcoleDirecte.</li>
+          <li>La première fois, validez le mail envoyé par EcoleDirecte.</li>
+          <li>
+            Sur téléphone, ajoutez l'application à l'écran d'accueil (<i>Partager → Sur l'écran d'accueil</i>).
+          </li>
+        </ol>
+      </section>
+
+      <main className="login-card glass">
         {!qcm ? (
           <>
-            <h1>Connexion</h1>
+            <h2 className="login-title">Connexion</h2>
             <p className="muted">Identifiants EcoleDirecte, compte élève ou parent.</p>
             <form onSubmit={submit} className="form">
               <label className="field">
@@ -218,7 +259,7 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
             <div className="step">
               <Icon name="shield" size={18} /> Vérification · étape 2/2
             </div>
-            <h1>Question de sécurité</h1>
+            <h2 className="login-title">Question de sécurité</h2>
             <p className="muted">EcoleDirecte demande une vérification d'identité lors d'une première connexion depuis cet appareil.</p>
             <p className="qcm-question">{qcm.question}</p>
             <div className="qcm-grid">
