@@ -1,11 +1,11 @@
 name: Site web
 
+# Lancement manuel seulement (onglet Actions → « Site web » → Run workflow) : les minutes GitHub
+# Actions du dépôt privé sont facturées. Pour réactiver les lancements automatiques, remettre :
+#   push: { branches: [main], paths: ['web/**', '.github/workflows/web.yml'] }
+#   pull_request: { paths: ['web/**', '.github/workflows/web.yml'] }
 on:
-  push:
-    branches: [main]
-    paths: ['web/**', '.github/workflows/web.yml']
-  pull_request:
-    paths: ['web/**', '.github/workflows/web.yml']
+  workflow_dispatch:
 
 permissions:
   contents: read

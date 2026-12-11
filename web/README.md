@@ -23,9 +23,13 @@ fermeture de l'onglet si. Si la case « Rester connecté sur cet appareil » est
 
 - les jetons de session sont gardés dans `localStorage` ;
 - les dernières données consultées sont gardées sur l'appareil (IndexedDB), pour un affichage immédiat
-  et une consultation hors ligne (bandeau « Hors ligne » et bouton Réessayer).
+  et une consultation hors ligne (bandeau « Hors ligne » et bouton Réessayer) ;
+- l'appareil est mémorisé (`ed-device` : un `uuid` fixe et les `cn`/`cv` reçus après la question de
+  sécurité, renvoyés dans `fa` au login). EcoleDirecte reconnaît alors l'appareil : plus de question de
+  sécurité ni de mail « nouvelle connexion » à chaque fois. Se connecter sans cocher la case l'oublie.
 
-La déconnexion efface tout. Le mot de passe n'est jamais stocké, dans aucun cas.
+La déconnexion efface la session et les données, mais garde l'appareil reconnu. Le mot de passe n'est
+jamais stocké, dans aucun cas.
 
 ## Fonctions du site
 

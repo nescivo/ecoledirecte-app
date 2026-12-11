@@ -2,7 +2,7 @@
 // https://github.com/EduWireApps/ecoledirecte-api-docs). Les formats peuvent changer.
 // Ce fichier sert aussi de référence pour le portage Swift de l'app iOS.
 
-import { isNetworkError, offline, sessionStore } from './offline';
+import { isNetworkError, offline, rememberEnabled, sessionStore } from './offline';
 
 /** En-tête propre à l'application, exigé par le proxy (voir server/guard.mjs). */
 const APP_HEADER = 'X-Mon-Ecole';
@@ -79,6 +79,40 @@ export function isoDate(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+// ---------- appareil reconnu ----------
+// Après la question de sécurité, EcoleDirecte renvoie cn/cv : les renvoyer (avec le même uuid)
+// aux connexions suivantes fait reconnaître l'appareil, comme l'application officielle.
+// Sans cela, chaque connexion est vue comme un nouvel appareil : question de sécurité et mail
+// d'alerte à chaque fois. Gardé seulement si « Rester connecté » est coché, et conservé à la
+// déconnexion (ce ne sont pas des identifiants : ils ne permettent pas de se connecter seuls).
+
+const DEVICE_KEY = 'ed-device';
+
+interface DeviceTrust {
+  uuid: string;
+  fa: Record<string, DoubleAuthAnswer>;
+}
+
+function readDevice(): DeviceTrust | undefined {
+  try {
+    const d = JSON.parse(localStorage.getItem(DEVICE_KEY) ?? 'null');
+    return d && typeof d.uuid === 'string' ? { uuid: d.uuid, fa: d.fa ?? {} } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeDevice(d: DeviceTrust | undefined) {
+  try {
+    if (d) localStorage.setItem(DEVICE_KEY, JSON.stringify(d));
+    else localStorage.removeItem(DEVICE_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+const faKey = (identifiant: string) => identifiant.trim().toLowerCase();
 
 // ---------- client ----------
 
@@ -278,20 +312,38 @@ export class EDClient {
   /** Renvoie "2fa" si EcoleDirecte demande la question de sécurité (code 250). */
   async login(identifiant: string, motdepasse: string, fa?: DoubleAuthAnswer): Promise<'ok' | '2fa'> {
     await this.ensureGtk();
-    if (!this.uuid) this.uuid = crypto.randomUUID();
+    const keep = rememberEnabled();
+    // « Rester connecté » décoché : l'appareil n'est plus mémorisé.
+    if (!keep) writeDevice(undefined);
+    const device = keep ? readDevice() : undefined;
+    if (!this.uuid) this.uuid = device?.uuid ?? crypto.randomUUID();
+    const known = device?.uuid === this.uuid ? device.fa[faKey(identifiant)] : undefined;
     const body: Record<string, unknown> = {
       isReLogin: false,
       identifiant,
       motdepasse,
-      sesouvenirdemoi: false,
+      sesouvenirdemoi: keep,
       uuid: this.uuid,
-      fa: [],
+      fa: known ? [known] : [],
     };
     // Après la question de sécurité, cn/cv sont envoyés directement dans le corps.
     if (fa) Object.assign(body, { cn: fa.cn, cv: fa.cv });
     const json = await this.call<{ accounts: Account[] }>('login.awp', '', body, true);
-    if (json.code === 250) return '2fa';
+    if (json.code === 250) {
+      // Appareil plus reconnu (cn/cv périmés) : on les oublie, la question sera reposée.
+      if (known && device) {
+        delete device.fa[faKey(identifiant)];
+        writeDevice(device);
+      }
+      return '2fa';
+    }
     const data = this.check(json);
+    if (keep) {
+      const d = device?.uuid === this.uuid ? device : { uuid: this.uuid, fa: {} };
+      const answer = fa ?? known;
+      if (answer) d.fa[faKey(identifiant)] = answer;
+      writeDevice(d);
+    }
     this.account = data.accounts?.[0];
     if (!this.account) throw new EDError(0, 'Aucun compte trouvé');
     this.persist();
