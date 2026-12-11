@@ -237,6 +237,13 @@ try {
     await page.waitForSelector('.login-card');
     const left = await page.evaluate(() => ({ ls: Object.keys(localStorage).filter((k) => k.startsWith('ed-session') || k === 'ed-remember') }));
     assert(!left.ls.length, `stockage restant : ${left.ls}`);
+    // Appareil reconnu : la reconnexion ne repose pas la question de sécurité.
+    await page.fill('input[autocomplete=username]', 'parent');
+    await page.fill('input[type=password]', 'x');
+    await page.check('.remember input');
+    await page.click('button:has-text("Se connecter")');
+    await page.waitForSelector('.bento');
+    assert(!(await page.isVisible('.qcm-grid')), 'pas de question de sécurité sur un appareil reconnu');
     assert(!errors.filter((e) => !/ERR_INTERNET_DISCONNECTED|Failed to fetch/.test(e)).length, errors.join('\n'));
     await ctx.close();
   });
