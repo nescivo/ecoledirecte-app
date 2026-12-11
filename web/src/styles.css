@@ -538,13 +538,122 @@ input {
 
 /* ---------- Connexion ---------- */
 
+/* Page d'accueil : téléphone = titre, connexion, présentation ; ordinateur = présentation à gauche, connexion à droite. */
 .login-page {
   min-height: 100dvh;
   display: grid;
-  place-items: center;
-  padding: 24px 16px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'hero' 'card' 'more';
+  justify-items: center;
+  align-content: center;
+  gap: 24px;
+  padding: 32px 16px;
   position: relative;
   overflow: hidden;
+}
+.landing-hero {
+  grid-area: hero;
+  width: min(420px, 100%);
+  display: grid;
+  gap: 14px;
+}
+.landing-hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 7vw, 52px);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  margin: 8px 0 0;
+}
+.accent-text {
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.lede {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.landing-more {
+  grid-area: more;
+  width: min(420px, 100%);
+  display: grid;
+  gap: 14px;
+}
+.features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.features li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.features li > span:last-child {
+  display: grid;
+  gap: 1px;
+}
+.feature-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.landing-h2 {
+  font-size: 15px;
+  margin: 10px 0 0;
+}
+.steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.steps li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+.login-page > .login-card {
+  grid-area: card;
+}
+@media (min-width: 960px) {
+  .login-page {
+    grid-template-columns: minmax(0, 520px) 420px;
+    grid-template-areas: 'hero card' 'more card';
+    justify-content: center;
+    align-content: center;
+    column-gap: clamp(48px, 7vw, 112px);
+    row-gap: 28px;
+    padding: 48px 32px;
+  }
+  .landing-hero,
+  .landing-more {
+    width: 100%;
+    justify-self: start;
+  }
+  .landing-hero {
+    align-self: end;
+  }
+  .landing-more {
+    align-self: start;
+  }
+  .login-page > .login-card {
+    align-self: center;
+  }
 }
 .mesh {
   position: fixed;
@@ -575,9 +684,9 @@ input {
   gap: 12px;
   animation: rise var(--slow) var(--ease) both;
 }
-.login-card h1 {
+.login-card .login-title {
   font-size: 30px;
-  margin-top: 12px;
+  margin: 0;
 }
 .brand {
   display: flex;
