@@ -103,8 +103,8 @@ Le dépôt contient `wrangler.jsonc` et `worker.js` : le site (`dist/`) est serv
    - **Advanced settings → Build variables** : `NODE_VERSION` = `22`
 3. **Deploy**. Le site est en ligne sur `https://ecoledirecte-app.<compte>.workers.dev`.
 4. Adresse personnalisée : dans le Worker, **Settings → Domains & Routes → Add → Custom domain**. Le
-   domaine doit être géré par Cloudflare ; sinon ajouter chez le registraire un CNAME vers l'adresse
-   `workers.dev` n'est pas accepté : déplacer le domaine (ses DNS) chez Cloudflare.
+   domaine doit être géré par Cloudflare (ses DNS) : un simple CNAME chez un autre hébergeur DNS vers
+   l'adresse `workers.dev` ne fonctionne pas.
 
 Chaque push sur `main` redéploie automatiquement.
 
