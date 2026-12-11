@@ -243,10 +243,28 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
             <span>{error}</span>
           </div>
         )}
-        <p className="fineprint">
-          <Icon name="lock" size={14} /> Application non officielle. Les identifiants sont transmis directement à EcoleDirecte et ne
-          sont jamais enregistrés.
-        </p>
+        <ul className="trust" aria-label="À savoir">
+          <li>
+            <Icon name="mail" size={16} />
+            <span>
+              <b>Première connexion :</b> EcoleDirecte vous envoie un mail pour autoriser l'accès. Il est authentique,
+              validez-le.
+            </span>
+          </li>
+          <li>
+            <Icon name="lock" size={16} />
+            <span>
+              <b>Aucune donnée gardée chez nous.</b> Tout est lu en direct sur les serveurs d'EcoleDirecte, puis affiché
+              autrement. Votre mot de passe n'est jamais enregistré.
+            </span>
+          </li>
+          <li>
+            <Icon name="shield" size={16} />
+            <span>
+              <b>Application indépendante,</b> sans lien avec EcoleDirecte.
+            </span>
+          </li>
+        </ul>
       </main>
     </div>
   );
