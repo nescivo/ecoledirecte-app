@@ -727,6 +727,33 @@ input {
   color: var(--on-accent);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
+/* Connexion : trois points à lire d'un coup d'œil (mail, données, indépendance). */
+.trust {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.trust li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.trust svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.trust b {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .fineprint {
   display: flex;
   gap: 6px;
