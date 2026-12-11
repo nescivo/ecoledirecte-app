@@ -90,7 +90,25 @@ n'est utilisé. Ils tournent aussi automatiquement sur GitHub (`.github/workflow
 
 L'API n'est pas publique et peut changer sans préavis. Application non affiliée à Aplim / EcoleDirecte.
 
-## Mettre le site en ligne gratuitement (Cloudflare Pages)
+## Mettre le site en ligne gratuitement (Cloudflare Workers)
+
+Le dépôt contient `wrangler.jsonc` et `worker.js` : le site (`dist/`) est servi par Cloudflare et seul
+`/api/*` passe par le relais (le même code que `functions/`, ci-dessous).
+
+1. Cloudflare → **Workers & Pages** → **Create application** → **Import a repository** → `nescivo/ecoledirecte-app`.
+2. Réglages :
+   - **Build command** : `npm run build`
+   - **Deploy command** : `npx wrangler deploy` (par défaut)
+   - **Advanced settings → Root directory** (ou *Path*) : `web`
+   - **Advanced settings → Build variables** : `NODE_VERSION` = `22`
+3. **Deploy**. Le site est en ligne sur `https://ecoledirecte-app.<compte>.workers.dev`.
+4. Adresse personnalisée : dans le Worker, **Settings → Domains & Routes → Add → Custom domain**. Le
+   domaine doit être géré par Cloudflare (ses DNS) : un simple CNAME chez un autre hébergeur DNS vers
+   l'adresse `workers.dev` ne fonctionne pas.
+
+Chaque push sur `main` redéploie automatiquement.
+
+## Variante : Cloudflare Pages
 
 Le site a besoin d'un petit relais vers EcoleDirecte (le navigateur ne peut pas l'appeler directement).
 Sur Cloudflare Pages, ce relais est déjà prêt dans `functions/api/ed/[[path]].js` (Pages Functions,
