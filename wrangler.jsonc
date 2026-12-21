@@ -1,6 +1,6 @@
 // Cloudflare Workers configuration: static site (dist/) + EcoleDirecte relay (worker.js).
 // Cloudflare settings: Build command "npm run build", Deploy command "npx wrangler deploy",
-// Root directory "web". Security headers come from public/_headers.
+// Root directory left empty (repository root). Security headers come from public/_headers.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ecoledirecte-app",

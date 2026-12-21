@@ -1,8 +1,8 @@
 {
   "name": "EcoleDirecte App",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
-  "postCreateCommand": "cd web && npm install",
-  "postAttachCommand": "cd web && npm run dev",
+  "postCreateCommand": "npm install",
+  "postAttachCommand": "npm run dev",
   "forwardPorts": [5173],
   "portsAttributes": {
     "5173": { "label": "EcoleDirecte web app", "onAutoForward": "openBrowser" }

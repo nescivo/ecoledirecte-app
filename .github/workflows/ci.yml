@@ -1,9 +1,9 @@
-name: Web app
+name: CI
 
-# Manual runs only (Actions tab → "Web app" → Run workflow): GitHub Actions minutes are billed
+# Manual runs only (Actions tab → "CI" → Run workflow): GitHub Actions minutes are billed
 # for private repositories. To re-enable automatic runs, add back:
-#   push: { branches: [main], paths: ['web/**', '.github/workflows/web.yml'] }
-#   pull_request: { paths: ['web/**', '.github/workflows/web.yml'] }
+#   push: { branches: [main] }
+#   pull_request:
 on:
   workflow_dispatch:
 
@@ -14,16 +14,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
       - run: npm ci
       - name: Security headers up to date
         run: |
