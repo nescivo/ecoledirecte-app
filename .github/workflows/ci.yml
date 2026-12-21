@@ -1,0 +1,35 @@
+name: CI
+
+# Manual runs only (Actions tab → "CI" → Run workflow): GitHub Actions minutes are billed
+# for private repositories. To re-enable automatic runs, add back:
+#   push: { branches: [main] }
+#   pull_request:
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Security headers up to date
+        run: |
+          npm run headers
+          git diff --exit-code -- public/_headers
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Test browser
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end and accessibility tests
+        run: npm run test:e2e

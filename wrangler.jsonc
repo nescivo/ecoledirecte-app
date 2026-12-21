@@ -1,0 +1,17 @@
+// Cloudflare Workers configuration: static site (dist/) + EcoleDirecte relay (worker.js).
+// Cloudflare settings: Build command "npm run build", Deploy command "npx wrangler deploy",
+// Root directory left empty (repository root). Security headers come from public/_headers.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ecoledirecte-app",
+  "main": "worker.js",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Page URLs (/notes, /messages/…): serve index.html, the site's router takes over.
+    "not_found_handling": "single-page-application",
+    // The relay must run before static files and before the index.html fallback.
+    "run_worker_first": ["/api/*"]
+  }
+}
