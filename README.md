@@ -5,17 +5,7 @@ A modern, fast and privacy-friendly web client for [EcoleDirecte](https://www.ec
 > [!WARNING]
 > The EcoleDirecte API is not public and may change without notice. This project is **not affiliated with Aplim / EcoleDirecte**.
 
-## Screenshots (demo data)
-
-| Home (mobile) | Timetable (mobile) | Homework (mobile) |
-|---|---|---|
-| <img src="docs/screenshots/mobile-accueil.png" width="300" alt="Home screen on mobile"> | <img src="docs/screenshots/mobile-emploi-du-temps.png" width="300" alt="Timetable on mobile"> | <img src="docs/screenshots/mobile-devoirs.png" width="300" alt="Homework on mobile"> |
-
-![Grades on desktop](docs/screenshots/desktop-notes.png)
-
-![Weekly view on desktop](docs/screenshots/desktop-semaine.png)
-
-![Messages in dark mode](docs/screenshots/desktop-messagerie-sombre.png)
+![Home screen of the app on desktop, showing today's lessons, the overall average, the latest grades and homework](docs/screenshots/desktop-home.png)
 
 ## Features
 
@@ -30,7 +20,89 @@ A modern, fast and privacy-friendly web client for [EcoleDirecte](https://www.ec
 - **Notifications** for new messages, grades and homework.
 - **Demo account**: try the whole app with fake data, without an EcoleDirecte account.
 
-The interface is in French, like EcoleDirecte itself.
+The interface is in French, like EcoleDirecte itself. See the [tour](#tour) below for screenshots of each screen.
+
+## Tour
+
+All screenshots below use the built-in **demo account** (a fictional parent with two children, Léo and Zoé), so you can reproduce them without an EcoleDirecte account. The interface is in French; English translations of the main labels are given in parentheses.
+
+### Sign in
+
+<img src="docs/screenshots/desktop-login.png" alt="Sign-in page with a short introduction on the left and the login form on the right">
+
+The landing page explains what the app does and how to get started, next to the login form. You sign in with your usual EcoleDirecte username and password (student or parent account). Three short notes answer the usual questions: EcoleDirecte sends a confirmation email on the first login, no data is kept by the app, and the app is independent from EcoleDirecte. Check **“Rester connecté sur cet appareil”** (stay signed in on this device) to keep your session and use the app offline, or click **“Essayer avec un compte démo”** (try a demo account) to explore without credentials.
+
+### Home: today at a glance
+
+The home screen (shown at the top of this page) gathers what matters today:
+
+- **En ce moment / Prochain cours** (now / next lesson): the current or upcoming lesson with room, teacher and a countdown, plus the rest of the day; cancelled lessons are flagged.
+- **Informations de l'établissement** (school announcements) published by the school.
+- **Moyenne** (average): the overall average for the current term.
+- **Dernières notes** (latest grades), with new ones highlighted.
+- **Devoirs** (homework) due next, which you can tick off right here.
+
+Parents switch between children with the selector at the top right; each child has their own color throughout the app.
+
+### Grades and averages
+
+<img src="docs/screenshots/desktop-grades.png" alt="Grades page with the overall average gauge and one card per subject with a trend line">
+
+Pick a term, then see the overall average, the number of grades, the best subject and the class average. Each subject card shows your average, the class average and a small trend line of recent grades; open a card to see every grade with its coefficient. Subjects can be sorted alphabetically or by average, and the page can be printed.
+
+### Grade simulator
+
+<img src="docs/screenshots/desktop-grade-simulator.png" alt="Grade simulator showing the overall and subject averages before and after adding a simulated 19/20">
+
+**“Simuler une note”** (simulate a grade) answers “what if I get 19/20 in English next week?”. Add one or more hypothetical grades (subject, grade, scale, coefficient) and see how the subject and overall averages would change. Simulated grades stay in your browser: nothing is sent to EcoleDirecte.
+
+### Timetable
+
+<img src="docs/screenshots/desktop-timetable-week.png" alt="Week view of the timetable with colored lessons, a red line for the current time and a cancelled lesson">
+
+A real week view on desktop (and a day-by-day view on mobile), with a line marking the current time, cancelled lessons struck through, and a week picker with a mini calendar. **Exporter** (export) downloads the next four weeks of lessons and tests as an `.ics` file for Google Calendar, Apple Calendar or Outlook.
+
+### Homework
+
+<img src="docs/screenshots/desktop-homework.png" alt="Homework list grouped by due date with instructions, a test badge and a downloadable worksheet">
+
+Homework is grouped by due date, with the full instructions, test badges and attachments you can download in one click. Tick items as done to track your progress, filter by **À faire / Contrôles / Tout** (to do / tests / all), or switch to **Contenu des séances** (lesson content) to see what was covered in class each day.
+
+### Messages
+
+<img src="docs/screenshots/desktop-messages-dark.png" alt="Messages in dark mode: mailbox filters, a date-grouped message list and an open message with an attachment">
+
+An inbox inspired by familiar email apps: messages grouped by date, unread counts, a reading pane with attachments, and fast search across all folders. Parents see the family mailbox and each child's mailbox together, with a colored tag showing who each message is for. Keyboard shortcuts work here too (<kbd>/</kbd> to search, <kbd>J</kbd>/<kbd>K</kbd> to move between messages). The whole app also has a **dark mode** that follows your system setting:
+
+<img src="docs/screenshots/desktop-home-dark.png" alt="Home screen in dark mode">
+
+### School life
+
+<img src="docs/screenshots/desktop-school-life.png" alt="School life page with counters for absences, late arrivals, sanctions and encouragements, and a history by month">
+
+**Vie scolaire** (school life) summarizes absences, late arrivals, sanctions and encouragements, reminds you of anything still to be justified, and lists the full history month by month, with filters.
+
+### Resources and documents
+
+<img src="docs/screenshots/desktop-resources.png" alt="Resources page with canteen menus, forms, digital textbooks, workspaces and the student cloud">
+
+**Ressources** gathers the canteen menus, school forms, digital textbooks, workspaces and the student's cloud storage. Blocks the school doesn't use are hidden automatically. **Documents** lists report cards, administrative documents and invoices by school year, ready to download.
+
+### Global search
+
+<img src="docs/screenshots/desktop-search.png" alt="Global search window listing a matching message and a matching document">
+
+Press <kbd>⌘K</kbd> (or <kbd>Ctrl+K</kbd>) anywhere to search across sections, messages, homework, grades and documents, then open a result with <kbd>Enter</kbd>. Press <kbd>?</kbd> to see every keyboard shortcut.
+
+### On your phone
+
+The same app adapts to small screens, with a tab bar at the bottom. Add it to your home screen to use it like a native app, even offline.
+
+| Sign in | Home | Timetable |
+|---|---|---|
+| <img src="docs/screenshots/mobile-login.png" width="260" alt="Sign-in page on mobile"> | <img src="docs/screenshots/mobile-home.png" width="260" alt="Home screen on mobile"> | <img src="docs/screenshots/mobile-timetable.png" width="260" alt="Day view of the timetable on mobile"> |
+| **Homework** | **Grades** | **Messages** |
+| <img src="docs/screenshots/mobile-homework.png" width="260" alt="Homework on mobile"> | <img src="docs/screenshots/mobile-grades.png" width="260" alt="Grades on mobile"> | <img src="docs/screenshots/mobile-messages.png" width="260" alt="Messages on mobile"> |
 
 ## Quick start
 
