@@ -1,8 +1,8 @@
-// Calculs sur les notes, partagés par l'accueil, la page Notes et le simulateur.
+// Grade calculations, shared by the home screen, the Grades page and the simulator.
 import type { Note, Periode } from './api/ed';
 import { num } from './ui';
 
-/** Écart à la moyenne de classe, ramené sur 20. */
+/** Difference from the class average, scaled to 20. */
 export function vsClass(n: Note) {
   const v = noteOn20(n);
   const c = num(n.moyenneClasse);
@@ -17,7 +17,7 @@ export function noteOn20(n: Note) {
   return isNaN(v) ? NaN : (v / sur) * 20;
 }
 
-/** Moyenne pondérée sur 20, sans les notes non significatives ou non numériques. */
+/** Weighted average out of 20, excluding non-significant or non-numeric grades. */
 export function moyenne(notes: Note[]): number {
   let total = 0;
   let coefs = 0;
@@ -37,7 +37,7 @@ export function currentPeriode(periodes: Periode[]) {
 }
 
 
-/** Moyenne de classe d'une matière, d'après les notes (approximation si l'établissement ne la publie pas). */
+/** Class average for a subject, from the grades (an approximation if the school doesn't publish it). */
 export function classAverage(notes: Note[]): number {
   let total = 0;
   let coefs = 0;
@@ -61,7 +61,7 @@ export interface SimNote {
   coef: number;
 }
 
-/** Note fictive au format EcoleDirecte, pour les calculs. */
+/** Simulated grade in EcoleDirecte format, for calculations. */
 export function simToNote(s: SimNote, codePeriode: string): Note {
   return {
     id: -s.id,
@@ -78,9 +78,9 @@ export function simToNote(s: SimNote, codePeriode: string): Note {
 }
 
 /**
- * Effet de notes simulées. On calcule l'écart entre la moyenne recalculée avec et sans les notes
- * fictives, puis on l'applique à la moyenne affichée (officielle si elle existe) : le résultat reste
- * cohérent avec les chiffres d'EcoleDirecte même quand son mode de calcul diffère légèrement.
+ * Effect of simulated grades. We compute the difference between the average recalculated with and
+ * without the simulated grades, then apply it to the displayed average (the official one if any): the
+ * result stays consistent with EcoleDirecte's figures even when its calculation differs slightly.
  */
 export function simulate(notes: Note[], sims: Note[], coefs: Map<string, number>) {
   const bySubject = (list: Note[]) => {
@@ -96,7 +96,7 @@ export function simulate(notes: Note[], sims: Note[], coefs: Map<string, number>
     const a = moyenne(after.get(code) ?? []);
     subjectDelta.set(code, isNaN(b) ? a : a - b);
   }
-  // Moyenne générale : pondérée par les coefficients des matières s'ils sont connus.
+  // Overall average: weighted by subject coefficients when they are known.
   const general = (m: Map<string, Note[]>) => {
     if (!coefs.size) return moyenne([...m.values()].flat());
     let t = 0;

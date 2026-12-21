@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Petit routeur (API History du navigateur) : une adresse par page, bouton Retour fonctionnel,
- * liens partageables. `state` accompagne une entrée d'historique (conservé au rechargement).
+ * Small router (browser History API): one URL per page, working Back button,
+ * shareable links. `state` goes with a history entry (kept across reloads).
  */
 
 export interface Location {
@@ -40,7 +40,7 @@ export function useLocation(): Location {
   return useSyncExternalStore(subscribe, () => snapshot);
 }
 
-/** Position dans l'historique de l'app (0 = première page chargée). */
+/** Position in the app's history (0 = first page loaded). */
 function depth(): number {
   return (history.state as { depth?: number } | null)?.depth ?? 0;
 }
@@ -55,13 +55,13 @@ export function navigate(path: string, opts: { replace?: boolean; state?: Record
   if (!opts.replace && !opts.keepScroll) window.scrollTo({ top: 0 });
 }
 
-/** Retour : revient dans l'historique s'il s'agit d'une page de l'app, sinon va à `fallback`. */
+/** Back: goes back in history if the previous page belongs to the app, otherwise goes to `fallback`. */
 export function goBack(fallback: string) {
   if (depth() > 0) history.back();
   else navigate(fallback, { replace: true });
 }
 
-// Rubriques et adresses
+// Sections and URLs
 export type Tab = 'home' | 'notes' | 'edt' | 'devoirs' | 'messages' | 'vie' | 'documents' | 'ressources' | 'plus';
 
 export const PATHS: Record<Tab, string> = {
@@ -76,7 +76,7 @@ export const PATHS: Record<Tab, string> = {
   plus: '/plus',
 };
 
-/** "/messages/F/123" → { tab: 'messages', rest: ['F', '123'] } ; adresse inconnue → accueil. */
+/** "/messages/F/123" → { tab: 'messages', rest: ['F', '123'] } ; unknown URL → home. */
 export function parsePath(path: string): { tab: Tab; rest: string[]; known: boolean } {
   const parts = path.split('/').filter(Boolean).map((p) => {
     try {

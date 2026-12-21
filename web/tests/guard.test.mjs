@@ -1,4 +1,4 @@
-// Tests des règles du proxy (node --test).
+// Tests for the proxy rules (node --test).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkOrigin, checkRoute, rateLimiter } from '../server/guard.mjs';
@@ -6,7 +6,7 @@ import { checkOrigin, checkRoute, rateLimiter } from '../server/guard.mjs';
 const q = (s) => new URLSearchParams(s);
 const headers = (h) => (name) => h[name];
 
-test('chemins utilisés par l’application : autorisés', () => {
+test('paths used by the app: allowed', () => {
   for (const [path, query] of [
     ['login.awp', ''],
     ['connexion/doubleauth.awp', 'verbe=get'],
@@ -24,7 +24,7 @@ test('chemins utilisés par l’application : autorisés', () => {
   }
 });
 
-test('autres chemins, verbes ou paramètres : refusés', () => {
+test('other paths, methods or parameters: refused', () => {
   assert.equal(checkRoute('eleves/1234/messages.awp', q('verbe=post')), 'Action non autorisée');
   assert.equal(checkRoute('Eleves/1234/cahierdetexte.awp', q('verbe=delete')), 'Action non autorisée');
   assert.equal(checkRoute('eleves/1234/notes.awp', q('verbe=put')), 'Action non autorisée');
@@ -34,7 +34,7 @@ test('autres chemins, verbes ou paramètres : refusés', () => {
   assert.equal(checkRoute('eleves/1/notes.awp', q('verbe=get&redirect=https://x')), 'Paramètre non autorisé');
 });
 
-test('origine : seule l’application elle-même', () => {
+test('origin: only the app itself', () => {
   const self = 'https://mon-ecole.pages.dev';
   assert.equal(checkOrigin(headers({ 'x-mon-ecole': '1', 'sec-fetch-site': 'same-origin', origin: self }), self), null);
   assert.equal(checkOrigin(headers({ 'x-mon-ecole': '1', 'sec-fetch-site': 'same-origin' }), self), null);
@@ -45,7 +45,7 @@ test('origine : seule l’application elle-même', () => {
   assert.equal(checkOrigin(headers({ 'x-mon-ecole': '1', 'sec-fetch-site': 'cross-site', origin: 'https://ok.example' }), self, 'https://ok.example'), null);
 });
 
-test('limite de débit : connexion plus stricte', () => {
+test('rate limit: stricter for login', () => {
   const limited = rateLimiter({ perMinute: 5, loginPerMinute: 2 });
   assert.equal(limited('1.2.3.4', true), false);
   assert.equal(limited('1.2.3.4', true), false);

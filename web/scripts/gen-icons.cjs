@@ -1,4 +1,4 @@
-// Génère les icônes PNG du site (PWA, iPhone) à partir de public/icons/icon.svg. Nécessite Playwright.
+// Generates the site's PNG icons (PWA, iPhone) from public/icons/icon.svg. Requires Playwright.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');

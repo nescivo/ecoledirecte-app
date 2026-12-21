@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 
-// ---------- Icônes (traits 1.75px, style iOS / Lucide-like, dessinées ici) ----------
+// ---------- Icons (1.75px strokes, iOS / Lucide-like style, drawn here) ----------
 
 const PATHS: Record<string, ReactNode> = {
   home: (
@@ -255,7 +255,7 @@ export function Icon({ name, size = 20, className }: { name: IconName; size?: nu
   );
 }
 
-// ---------- États de chargement / vide / erreur ----------
+// ---------- Loading / empty / error states ----------
 
 export function Skeleton({ rows = 3, card = true }: { rows?: number; card?: boolean }) {
   const content = (
@@ -293,7 +293,7 @@ export function ErrorBox({ message }: { message: string }) {
   );
 }
 
-// ---------- Divers ----------
+// ---------- Misc ----------
 
 export function initials(name: string) {
   return name
@@ -305,7 +305,7 @@ export function initials(name: string) {
     .join('');
 }
 
-/** Pastille d'initiales. `color` = couleur d'identité (enfant) ; sinon teinte dérivée du nom. */
+/** Initials badge. `color` = identity color (child); otherwise a hue derived from the name. */
 export function Avatar({ name, size = 40, color }: { name: string; size?: number; color?: string }) {
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
@@ -322,7 +322,7 @@ export function Avatar({ name, size = 40, color }: { name: string; size?: number
 export const num = (s?: string | number) => (typeof s === 'number' ? s : s ? parseFloat(s.replace(',', '.')) : NaN);
 export const fmtAvg = (n?: number) => (n === undefined || isNaN(n) ? '–' : n.toFixed(2).replace('.', ','));
 
-/** Niveau d'une note ramenée sur 20 — toujours affiché avec la valeur, jamais la couleur seule. */
+/** Level of a grade scaled to 20 — always shown with the value, never color alone. */
 export function tier(on20: number): 'top' | 'good' | 'mid' | 'low' | 'none' {
   if (isNaN(on20)) return 'none';
   if (on20 >= 16) return 'top';
@@ -340,7 +340,7 @@ export function isoDay(d: Date) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** "Aujourd'hui", "Demain", "Hier", sinon "jeudi 12 décembre". */
+/** "Aujourd'hui" (today), "Demain" (tomorrow), "Hier" (yesterday), otherwise "jeudi 12 décembre". */
 export function relDay(s: string) {
   const day = s.slice(0, 10);
   const today = new Date();
@@ -358,8 +358,8 @@ export function shortDate(s: string) {
 }
 
 /**
- * Mini-courbe d'évolution (une seule série, une teinte, trait 2px, dernier point marqué).
- * Chaque point a une infobulle native (valeur + date).
+ * Mini trend line (a single series, one hue, 2px stroke, last point marked).
+ * Each point has a native tooltip (value + date).
  */
 export function Sparkline({
   points,
@@ -373,7 +373,7 @@ export function Sparkline({
   if (points.length < 2) return <span className="spark-empty" style={{ width, height }} />;
   const pad = 5;
   const xs = (i: number) => pad + (i * (width - 2 * pad)) / (points.length - 1);
-  // Échelle resserrée sur les notes de l'élève (±2 pts, bornée à 0–20) pour que la tendance se lise.
+  // Scale tightened around the student's grades (±2 pts, clamped to 0–20) so the trend is readable.
   const vals = points.map((p) => p.value);
   const lo = Math.max(0, Math.min(...vals) - 2);
   const hi = Math.min(20, Math.max(...vals) + 2);
@@ -394,7 +394,7 @@ export function Sparkline({
   );
 }
 
-/** Jauge circulaire pour la moyenne générale (0–20). */
+/** Circular gauge for the overall average (0–20). */
 export function Ring({ value, size = 120 }: { value: number; size?: number }) {
   const r = size / 2 - 8;
   const c = 2 * Math.PI * r;
@@ -414,10 +414,10 @@ export function Ring({ value, size = 120 }: { value: number; size?: number }) {
   );
 }
 
-// ---------- Identité des enfants ----------
+// ---------- Children's identity ----------
 
-/** Couleur d'identité par enfant (ordre fixe ; toujours accompagnée du prénom). */
-// Couleurs assez foncées pour un texte blanc lisible (contraste AA).
+/** Identity color per child (fixed order; always shown with the first name). */
+// Colors dark enough for readable white text (AA contrast).
 export const KID_COLORS = ['#5652f0', '#c92f68', '#0f766e', '#b45309'];
 
 export function Tag({ label, color }: { label: string; color?: string }) {
@@ -429,7 +429,7 @@ export function Tag({ label, color }: { label: string; color?: string }) {
   );
 }
 
-// ---------- Case à cocher animée ----------
+// ---------- Animated checkbox ----------
 
 export function Check({ checked, onChange, label, busy }: { checked: boolean; onChange: () => void; label: string; busy?: boolean }) {
   return (

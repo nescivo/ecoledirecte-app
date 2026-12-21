@@ -8,7 +8,7 @@ import { Avatar, Empty, ErrorBox, Icon, Skeleton, isoDay, parseDate } from '../u
 
 const sender = (m: MessageResume) => m.from?.name || [m.from?.prenom, m.from?.nom].filter(Boolean).join(' ') || 'Expéditeur inconnu';
 
-/** Heure si aujourd'hui, jour de la semaine si < 7 jours, sinon date courte — comme Outlook/Gmail. */
+/** Time if today, weekday if < 7 days, otherwise short date — like Outlook/Gmail. */
 function when(s: string) {
   const d = parseDate(s);
   const days = (Date.now() - +parseDate(s.slice(0, 10))) / 86_400_000;
@@ -20,7 +20,7 @@ function when(s: string) {
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 }
 
-/** Groupes de dates à la Outlook. */
+/** Outlook-style date groups. */
 function bucket(s: string) {
   const day = parseDate(s.slice(0, 10));
   const t = new Date();
@@ -38,14 +38,14 @@ function bucket(s: string) {
 
 const keyOf = (m: MessageResume) => `${m.box ?? '-'}:${m.id}`;
 
-/** Minuscules sans accents : « reunion » trouve « Réunion ». */
+/** Lowercase without accents: "reunion" matches "Réunion". */
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const termsOf = (q: string) => fold(q).split(/\s+/).filter((t) => t.length > 0);
 
-/** Surligne les mots cherchés (comme Outlook/Gmail). */
+/** Highlights the searched words (like Outlook/Gmail). */
 function Hl({ text, terms }: { text: string; terms: string[] }) {
   if (!terms.length) return <>{text}</>;
-  const f = fold(text); // même longueur que text pour les caractères latins usuels
+  const f = fold(text); // same length as text for common Latin characters
   const marks: [number, number][] = [];
   for (const t of terms) {
     let i = f.indexOf(t);
@@ -67,14 +67,14 @@ function Hl({ text, terms }: { text: string; terms: string[] }) {
   return <>{out}</>;
 }
 
-/** Extrait du corps autour du premier mot trouvé. */
+/** Excerpt of the body around the first matched word. */
 function snippet(body: string, terms: string[]) {
   const clean = body.replace(/\s+/g, ' ').trim();
   const f = fold(clean);
   const i = Math.min(...terms.map((t) => f.indexOf(t)).filter((x) => x >= 0));
   if (!isFinite(i)) return '';
   let start = Math.max(0, i - 40);
-  if (start > 0) start = clean.indexOf(' ', start) + 1 || start; // commence sur un mot entier
+  if (start > 0) start = clean.indexOf(' ', start) + 1 || start; // start on a whole word
   return (start > 0 ? '… ' : '') + clean.slice(start, start + 140) + (start + 140 < clean.length ? ' …' : '');
 }
 
@@ -84,7 +84,7 @@ type Folder = { key: string; label: string; color?: string };
 
 export default function MessagesView({ client, open: target }: { client: EDClient; open?: { box: string; id: string } }) {
   const { data, error, loading } = useLoad(() => client.messages(), [client]);
-  // Le message ouvert vient de l'adresse : /messages/<boîte>/<id>.
+  // The open message comes from the URL: /messages/<mailbox>/<id>.
   const openKey = target ? `${target.box}:${target.id}` : undefined;
   const [open, setOpen] = useState<MessageDetail>();
   const [openError, setOpenError] = useState('');
@@ -95,7 +95,7 @@ export default function MessagesView({ client, open: target }: { client: EDClien
   const listRef = useRef<HTMLDivElement>(null);
   const readerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  // Sur grand écran, la recherche monte dans la barre du haut, large, comme dans Outlook.
+  // On large screens, search moves up into the top bar, wide, like in Outlook.
   const wide = useMedia('(min-width: 960px)');
   const [searchSlot, setSearchSlot] = useState<HTMLElement | null>(null);
   useEffect(() => setSearchSlot(document.getElementById('topbar-search')), []);
@@ -104,17 +104,17 @@ export default function MessagesView({ client, open: target }: { client: EDClien
   const [wantIndex, setWantIndex] = useState(false);
 
   /**
-   * Ouvre un message : nouvelle entrée d'historique depuis la liste (le bouton Retour y revient),
-   * remplacement si un message est déjà affiché.
+   * Opens a message: new history entry from the list (the Back button returns to it),
+   * replaced if a message is already shown.
    */
   const loc = useLocation();
   const fromList = !!loc.state?.fromList;
   const show = (m: MessageResume) =>
     navigate(pathOf('messages', m.box ?? '-', m.id), { replace: !!openKey, state: { fromList: openKey ? fromList : true }, keepScroll: true });
-  /** Ferme le message : retour à la liste (dans l'historique si on en vient, sinon en remplaçant l'adresse). */
+  /** Closes the message: back to the list (through history if we came from it, otherwise by replacing the URL). */
   const close = () => (fromList ? history.back() : navigate(pathOf('messages'), { replace: true }));
 
-  // Chargement du message désigné par l'adresse.
+  // Load the message given by the URL.
   useEffect(() => {
     if (!openKey || !data) return;
     const m = data.items.find((x) => keyOf(x) === openKey);
@@ -149,18 +149,18 @@ export default function MessagesView({ client, open: target }: { client: EDClien
   const haystack = (m: MessageResume) => fold(`${m.subject} ${sender(m)} ${bodies.get(keyOf(m)) ?? ''}`);
 
   const list = useMemo(() => {
-    // Une recherche porte sur tous les dossiers (Famille et chaque enfant), comme « Tous les dossiers » d'Outlook.
+    // A search covers all folders (Family and each child), like Outlook's "All folders".
     if (searching) return all.filter((m) => terms.every((t) => haystack(m).includes(t)));
     return all.filter(
       (m) =>
         (box === 'all' || m.box === box) &&
-        // Le message ouvert reste dans « Non lus » tant qu'on ne change pas de vue (comme Outlook).
+        // The open message stays in "Unread" until the view changes (like Outlook).
         (!onlyUnread || !isRead(m) || keyOf(m) === openKey),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all, box, onlyUnread, query, readKeys, openKey, bodies]);
 
-  // Indexe le contenu des messages déjà lus dès qu'on commence à chercher (une seule fois).
+  // Index the content of already-read messages as soon as a search starts (only once).
   useEffect(() => {
     if (!wantIndex || !data) return;
     let cancelled = false;
@@ -174,7 +174,7 @@ export default function MessagesView({ client, open: target }: { client: EDClien
           const txt = await client.messageText(m);
           if (txt !== undefined && !cancelled) setBodies((b) => new Map(b).set(keyOf(m), txt));
         } catch {
-          /* un message illisible ne bloque pas la recherche */
+          /* an unreadable message doesn't block the search */
         }
       }
       if (!cancelled) setIndexing(false);
@@ -185,8 +185,8 @@ export default function MessagesView({ client, open: target }: { client: EDClien
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantIndex, data]);
 
-  // Raccourcis : « / » ou Ctrl+E pour chercher (Gmail / Outlook) ; J / K message suivant / précédent ;
-  // Échap pour fermer le message ouvert.
+  // Shortcuts: "/" or Ctrl+E to search (Gmail / Outlook); J / K next / previous message;
+  // Escape to close the open message.
   const keys = useRef<{ step: (n: 1 | -1) => void; close: () => void; open: boolean }>();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -249,7 +249,7 @@ export default function MessagesView({ client, open: target }: { client: EDClien
     if (openKey) navigate(pathOf('messages'), { replace: true });
   };
 
-  /** Message suivant (1) ou précédent (-1) dans la liste affichée. */
+  /** Next (1) or previous (-1) message in the displayed list. */
   const step = (dir: 1 | -1) => {
     const i = list.findIndex((m) => keyOf(m) === openKey);
     const next = list[i < 0 ? 0 : Math.max(0, Math.min(list.length - 1, i + dir))];
@@ -264,7 +264,7 @@ export default function MessagesView({ client, open: target }: { client: EDClien
   };
   keys.current = { step, close, open: !!openKey };
 
-  /** ↑ / ↓ pour passer d'un message à l'autre, comme dans Outlook. */
+  /** ↑ / ↓ to move from one message to another, like in Outlook. */
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     if ((e.target as HTMLElement).tagName === 'INPUT') return;

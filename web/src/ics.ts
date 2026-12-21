@@ -1,5 +1,5 @@
-// Export au format iCalendar (.ics) : emploi du temps et contrôles, à importer dans
-// Google Agenda, Apple Calendrier ou Outlook. Les heures d'EcoleDirecte sont celles de Paris.
+// iCalendar (.ics) export: timetable and tests, to import into
+// Google Calendar, Apple Calendar or Outlook. EcoleDirecte times are in Paris time.
 import type { Cours, DevoirResume } from './api/ed';
 
 const PARIS = [
@@ -22,10 +22,10 @@ const PARIS = [
   'END:VTIMEZONE',
 ];
 
-/** Échappement des textes (RFC 5545). */
+/** Text escaping (RFC 5545). */
 const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
-/** Lignes de 75 octets au plus, continuées par une espace. */
+/** Lines of at most 75 bytes, continued with a space. */
 function fold(line: string): string {
   const bytes = new TextEncoder().encode(line);
   if (bytes.length <= 75) return line;

@@ -4,10 +4,10 @@ import App from './App';
 import { navigate } from './router';
 import './styles.css';
 
-// Service worker (site publié seulement) : installation sur l'écran d'accueil et ouverture hors ligne.
+// Service worker (deployed site only): home screen install and offline loading.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => undefined));
-  // Clic sur une notification : ouvre la page concernée.
+  // Click on a notification: open the relevant page.
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'navigate' && typeof e.data.url === 'string') navigate(e.data.url);
   });

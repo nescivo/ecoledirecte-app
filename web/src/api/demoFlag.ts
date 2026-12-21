@@ -1,4 +1,4 @@
-// Indicateur « compte démo actif » de l'onglet, séparé du client démo (chargé seulement si besoin).
+// "Demo account active" flag for the tab, separate from the demo client (loaded only when needed).
 export const DEMO_FLAG = 'ed-demo';
 
 export const demoActive = () => {
@@ -13,7 +13,7 @@ export const forgetDemo = () => {
   try {
     sessionStorage.removeItem(DEMO_FLAG);
   } catch {
-    /* ignoré */
+    /* ignored */
   }
 };
 

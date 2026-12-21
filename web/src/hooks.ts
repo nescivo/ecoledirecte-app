@@ -4,7 +4,7 @@ import { KID_COLORS, useToast } from './ui';
 
 type Devoirs = Record<string, DevoirResume[]>;
 
-// Si EcoleDirecte refuse de cocher (ex. compte parent), on garde les coches sur l'appareil.
+// If EcoleDirecte refuses to check homework (e.g. parent account), checkmarks are kept on the device.
 const LOCAL_ONLY_KEY = 'ed-hw-local-only';
 const localKey = (eleveId: number) => `ed-hw-local:${eleveId}`;
 
@@ -21,7 +21,7 @@ function writeLocal(eleveId: number, id: number, fait: boolean) {
     o[id] = fait;
     localStorage.setItem(localKey(eleveId), JSON.stringify(o));
   } catch {
-    /* stockage indisponible */
+    /* storage unavailable */
   }
 }
 const isLocalOnly = (client: EDClient) => {
@@ -35,14 +35,14 @@ const setLocalOnly = (client: EDClient) => {
   try {
     localStorage.setItem(`${LOCAL_ONLY_KEY}:${client.account?.id}`, '1');
   } catch {
-    /* ignoré */
+    /* ignored */
   }
 };
 
 /**
- * Devoirs d'un élève + action « marquer comme fait » :
- * mise à jour immédiate (optimiste), annulation possible.
- * Si EcoleDirecte refuse (cas possible des comptes parents), la coche est gardée sur l'appareil.
+ * A student's homework + "mark as done" action:
+ * immediate (optimistic) update, can be undone.
+ * If EcoleDirecte refuses (possible with parent accounts), the checkmark is kept on the device.
  */
 export function useDevoirs(client: EDClient, eleveId: number) {
   const [state, setState] = useState<{ data?: Devoirs; error?: string; loading: boolean }>({ loading: true });
@@ -94,11 +94,11 @@ export function useDevoirs(client: EDClient, eleveId: number) {
       } catch (e: any) {
         const code = e?.code;
         if (code === 520 || code === 525 || code === 502 || code === 0 || code === undefined) {
-          // Session expirée ou réseau : on annule.
+          // Session expired or network error: revert.
           apply(d.idDevoir, !fait);
           toast({ text: `Impossible de mettre à jour : ${e?.message ?? e}`, tone: 'error' });
         } else {
-          // EcoleDirecte refuse l'action pour ce compte : suivi sur l'appareil.
+          // EcoleDirecte refuses the action for this account: track it on the device.
           setLocalOnly(client);
           writeLocal(eleveId, d.idDevoir, fait);
           toast({ text: 'EcoleDirecte ne permet pas de cocher depuis ce compte : le suivi est enregistré sur cet appareil.', tone: 'ok', action: undo });
@@ -118,8 +118,8 @@ export function useDevoirs(client: EDClient, eleveId: number) {
   return { ...state, toggle, pending };
 }
 
-/** Couleur d'identité d'un enfant (selon son rang dans le compte). */
-/** Vrai si la media query correspond (suit les changements de taille d'écran). */
+/** A child's identity color (based on their position in the account). */
+/** True if the media query matches (follows screen size changes). */
 export function useMedia(query: string) {
   const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
   useEffect(() => {
@@ -137,7 +137,7 @@ export function kidColor(client: EDClient, eleveId?: number) {
   return i >= 0 ? KID_COLORS[i % KID_COLORS.length] : undefined;
 }
 
-/** Libellé et couleur d'une boîte de réception (« Famille », « Léo »…). */
+/** Label and color of a mailbox ("Famille", "Léo"…). */
 export function boxInfo(client: EDClient, boxes: Mailbox[], key?: string) {
   const b = boxes.find((x) => x.key === key);
   if (!b) return undefined;

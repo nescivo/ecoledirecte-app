@@ -20,15 +20,15 @@ export function useLoad<T>(fn: () => Promise<T>, deps: DependencyList) {
   return state;
 }
 
-/** Affiche du HTML venant d'EcoleDirecte après nettoyage (anti-XSS). */
+/** Renders HTML coming from EcoleDirecte after sanitizing it (anti-XSS). */
 export function SafeHtml({ html }: { html: string }) {
   const clean = DOMPurify.sanitize(html, { ADD_ATTR: ['target'] });
   return <div className="rich" dangerouslySetInnerHTML={{ __html: clean }} />;
 }
 
-/** Enregistre un fichier téléchargé depuis EcoleDirecte sous son nom d'origine. */
+/** Saves a file downloaded from EcoleDirecte under its original name. */
 export function saveBlob(blob: Blob, name: string) {
-  // Extension déduite du type de fichier si le nom n'en a pas.
+  // Extension inferred from the file type if the name has none.
   if (!/\.[a-z0-9]{2,5}$/i.test(name)) {
     const ext = ({ 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'application/zip': 'zip', 'text/plain': 'txt' } as Record<string, string>)[blob.type.split(';')[0]];
     if (ext) name = `${name}.${ext}`;
@@ -44,14 +44,14 @@ export function saveBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** Taille lisible : 1,2 Mo, 340 Ko. */
+/** Human-readable size: 1,2 Mo, 340 Ko (French units). */
 export function fileSize(n?: number) {
   if (!n) return '';
   if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} Ko`;
   return `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
 }
 
-/** Ligne de fichier téléchargeable (même présentation partout : documents, pièces jointes, séances…). */
+/** Downloadable file row (same look everywhere: documents, attachments, lessons…). */
 export function FileRow({ client, file, meta, icon = 'file' }: { client: EDClient; file: FileRef; meta?: ReactNode; icon?: 'file' | 'paperclip' | 'utensils' }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();

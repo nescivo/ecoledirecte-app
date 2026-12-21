@@ -5,8 +5,8 @@ import { FileRow, fileSize, useLoad } from '../util';
 import { Empty, Icon, Skeleton, shortDate, type IconName } from '../ui';
 
 /**
- * Ressources : menus de la cantine, formulaires, manuels numériques, espaces de travail, cloud.
- * Chaque bloc se charge seul ; un bloc que l'établissement ne propose pas (erreur) est masqué.
+ * Resources: canteen menus, forms, digital textbooks, workspaces, cloud.
+ * Each block loads on its own; a block the school doesn't offer (error) is hidden.
  */
 export default function RessourcesView({ client, eleve }: { client: EDClient; eleve: Student }) {
   const menus = useLoad(() => client.menus(), [client]);
@@ -104,7 +104,7 @@ export default function RessourcesView({ client, eleve }: { client: EDClient; el
 }
 
 function Block<T>({ title, icon, state, empty, children }: { title: string; icon: IconName; state: { data?: T[]; loading: boolean; error?: string }; empty: string; children: (list: T[]) => ReactNode }) {
-  if (state.error) return null; // non proposé par l'établissement
+  if (state.error) return null; // not offered by the school
   return (
     <section className="card res-card">
       <h3 className="res-title">
@@ -115,9 +115,9 @@ function Block<T>({ title, icon, state, empty, children }: { title: string; icon
   );
 }
 
-/** Cloud de l'élève, en lecture seule : navigation dans les dossiers et téléchargement. */
+/** The student's cloud, read-only: folder browsing and download. */
 function Cloud({ client, eleve }: { client: EDClient; eleve: Student }) {
-  // Dossier ouvert gardé dans l'historique : le bouton Retour remonte d'un dossier.
+  // Open folder kept in history: the Back button goes up one folder.
   const loc = useLocation();
   const path = (Array.isArray(loc.state?.cloud) ? loc.state!.cloud : []) as Pick<CloudNode, 'id' | 'libelle'>[];
   const setPath = (p: Pick<CloudNode, 'id' | 'libelle'>[]) =>

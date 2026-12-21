@@ -16,7 +16,7 @@ export default function NotesView({ client, eleve }: { client: EDClient; eleve: 
   const [open, setOpen] = useState<string>();
   const [sims, setSims] = useState<SimNote[]>([]);
   const [simOpen, setSimOpen] = useState(false);
-  // À l'impression, toutes les matières sont dépliées.
+  // When printing, all subjects are expanded.
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
     const on = () => setPrinting(true);
@@ -71,7 +71,7 @@ export default function NotesView({ client, eleve }: { client: EDClient; eleve: 
   const best = matieres.filter((m) => !isNaN(m.avg)).sort((a, b) => b.avg - a.avg)[0];
   const genClass = num(periode?.ensembleMatieres?.moyenneClasse);
 
-  // Simulation : effet de notes fictives sur les moyennes (rien n'est envoyé à EcoleDirecte).
+  // Simulation: effect of simulated grades on averages (nothing is sent to EcoleDirecte).
   const coefs = new Map(disciplines.filter((d) => d.coef).map((d) => [d.codeMatiere, d.coef!] as const));
   const sim = sims.length ? simulate(notes, sims.map((x) => simToNote(x, periode?.idPeriode ?? '')), coefs) : undefined;
   const simSubject = (code: string, avg: number) => {
@@ -267,7 +267,7 @@ function SimDelta({ from, to }: { from: number; to: number }) {
   );
 }
 
-/** Ajout de notes fictives : matière, note, barème, coefficient. */
+/** Adding simulated grades: subject, grade, scale, coefficient. */
 function Simulator({
   subjects,
   sims,

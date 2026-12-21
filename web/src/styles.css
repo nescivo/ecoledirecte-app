@@ -1,7 +1,7 @@
 /* =====================================================================
    Mon École — design system
-   Direction : calme, lisible, « iOS 26 » — surfaces douces, verre dépoli,
-   grands chiffres, coins très arrondis, mouvement discret.
+   Direction: calm, readable, "iOS 26" — soft surfaces, frosted glass,
+   big numbers, very rounded corners, subtle motion.
    ===================================================================== */
 
 :root {
@@ -11,7 +11,7 @@
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, system-ui, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', Roboto, system-ui, sans-serif;
 
-  /* Rayons, espacements, durées */
+  /* Radii, spacing, durations */
   --r-xs: 8px;
   --r-sm: 12px;
   --r-md: 18px;
@@ -21,7 +21,7 @@
   --fast: 160ms;
   --slow: 320ms;
 
-  /* Couleurs — clair */
+  /* Colors — light */
   --bg: #f3f4f8;
   --surface: #ffffff;
   --surface-2: #f1f2f7;
@@ -34,7 +34,7 @@
   --accent: #5652f0;
   --accent-2: #8b5cf6;
   --accent-soft: rgba(86, 82, 240, 0.1);
-  /* Texte accentué sur fond clair teinté (contraste AA). */
+  /* Accent text on tinted light background (AA contrast). */
   --accent-ink: #4540d8;
   --on-accent: #ffffff;
   --glass: rgba(255, 255, 255, 0.72);
@@ -42,7 +42,7 @@
   --shadow-md: 0 8px 24px -8px rgba(14, 17, 32, 0.12), 0 2px 6px rgba(14, 17, 32, 0.04);
   --shadow-lg: 0 24px 60px -20px rgba(30, 27, 110, 0.35);
 
-  /* Niveaux de notes (toujours accompagnés de la valeur) */
+  /* Grade levels (always shown with the value) */
   --top: #067046;
   --top-bg: #dff5ea;
   --good: #2459b8;
@@ -185,7 +185,7 @@ input {
   backdrop-filter: saturate(180%) blur(20px);
 }
 
-/* ---------- Composants ---------- */
+/* ---------- Components ---------- */
 
 .card {
   background: var(--surface);
@@ -305,7 +305,7 @@ input {
   vertical-align: middle;
 }
 
-/* Contrôle segmenté (style iOS) */
+/* Segmented control (iOS style) */
 .seg {
   display: inline-flex;
   gap: 2px;
@@ -442,7 +442,7 @@ input {
   }
 }
 
-/* Niveaux de notes */
+/* Grade levels */
 .tier-top {
   --t: var(--top);
   --t-bg: var(--top-bg);
@@ -522,7 +522,7 @@ input {
   flex: none;
 }
 
-/* Jauge */
+/* Gauge */
 .ring-track {
   fill: none;
   stroke: var(--surface-2);
@@ -536,9 +536,9 @@ input {
   transition: stroke-dasharray 900ms var(--ease);
 }
 
-/* ---------- Connexion ---------- */
+/* ---------- Login ---------- */
 
-/* Page d'accueil : téléphone = titre, connexion, présentation ; ordinateur = présentation à gauche, connexion à droite. */
+/* Landing page: phone = title, login, introduction; desktop = introduction on the left, login on the right. */
 .login-page {
   min-height: 100dvh;
   display: grid;
@@ -728,7 +728,7 @@ input {
   border-radius: var(--r-md);
   border: 1px solid var(--border-strong);
   background: var(--surface);
-  font-size: 16px; /* évite le zoom auto sur iOS */
+  font-size: 16px; /* avoids auto-zoom on iOS */
   font-weight: 500;
   transition: border-color var(--fast), box-shadow var(--fast);
 }
@@ -836,7 +836,7 @@ input {
   color: var(--on-accent);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
 }
-/* Connexion : trois points à lire d'un coup d'œil (mail, données, indépendance). */
+/* Login: three points to read at a glance (email, data, independence). */
 .trust {
   list-style: none;
   margin: 8px 0 0;
@@ -876,7 +876,7 @@ input {
   margin-top: 2px;
 }
 
-/* ---------- Coque ---------- */
+/* ---------- Shell ---------- */
 
 .shell {
   min-height: 100dvh;
@@ -1059,7 +1059,7 @@ input {
   }
 }
 
-/* ---------- Accueil ---------- */
+/* ---------- Home ---------- */
 
 .home {
   display: flex;
@@ -1160,7 +1160,7 @@ input {
 .tile-mail {
   grid-column: span 2;
 }
-/* Mobile : la moyenne tient sur une ligne (chiffre + période) */
+/* Mobile: the average fits on one line (number + period) */
 @media (max-width: 719px) {
   .tile-avg {
     display: grid;
@@ -1302,7 +1302,7 @@ input {
   }
 }
 
-/* ---------- Notes ---------- */
+/* ---------- Grades ---------- */
 
 .avg-hero {
   display: flex;
@@ -1374,7 +1374,7 @@ input {
   display: grid;
   gap: 10px;
 }
-/* Grand écran : maçonnerie en 2 colonnes (déplier une matière ne crée pas de trou) */
+/* Large screen: 2-column masonry (expanding a subject leaves no gap) */
 @media (min-width: 1100px) {
   .subject-list {
     display: block;
@@ -1451,7 +1451,7 @@ input {
   }
 }
 
-/* ---------- Emploi du temps ---------- */
+/* ---------- Timetable ---------- */
 
 .week-head {
   display: flex;
@@ -1614,7 +1614,7 @@ input {
   box-shadow: 0 0 0 2px var(--live), var(--shadow-md);
 }
 
-/* ---------- Devoirs ---------- */
+/* ---------- Homework ---------- */
 .day-group {
   display: flex;
   flex-direction: column;
@@ -1685,7 +1685,7 @@ input {
   color: var(--accent);
 }
 
-/* ---------- Messagerie ---------- */
+/* ---------- Messages ---------- */
 
 .mail {
   display: grid;
@@ -1762,7 +1762,7 @@ input {
 .back {
   margin-bottom: 14px;
 }
-/* Mobile : liste OU lecture */
+/* Mobile: list OR reading pane */
 .mail.has-open .mail-list {
   display: none;
 }
@@ -1782,7 +1782,7 @@ input {
     display: block;
     position: sticky;
     top: 100px;
-    /* Lecture défilante à part (comme Outlook) : la fin d'un long message reste accessible. */
+    /* Separately scrolling reading pane (like Outlook): the end of a long message stays reachable. */
     max-height: calc(100dvh - 124px);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1792,7 +1792,7 @@ input {
 }
 
 /* =====================================================================
-   Passe UX v2
+   UX pass v2
    ===================================================================== */
 
 .lower {
@@ -1810,7 +1810,7 @@ input {
   }
 }
 
-/* Barre de progression générique */
+/* Generic progress bar */
 .bar {
   display: block;
   height: 6px;
@@ -1832,7 +1832,7 @@ input {
   background: var(--live);
 }
 
-/* Enfants : couleur d'identité */
+/* Children: identity color */
 .avatar-kid {
   color: #fff;
   background: var(--kid);
@@ -1844,7 +1844,7 @@ input {
   cursor: default;
 }
 
-/* Étiquette (destinataire, enfant) */
+/* Tag (recipient, child) */
 .tag {
   --tag: var(--muted);
   display: inline-flex;
@@ -1867,7 +1867,7 @@ input {
   background: var(--tag);
 }
 
-/* Case à cocher animée */
+/* Animated checkbox */
 .checkbox {
   flex: none;
   display: grid;
@@ -1881,7 +1881,7 @@ input {
   position: relative;
 }
 .checkbox::after {
-  /* zone de clic élargie (44px) */
+  /* enlarged hit area (44px) */
   content: '';
   position: absolute;
   inset: -9px;
@@ -1992,7 +1992,7 @@ input {
   }
 }
 
-/* Pastilles « nouveau » et écart à la classe */
+/* "New" badges and difference from class */
 .new-dot {
   display: inline-block;
   width: 8px;
@@ -2029,7 +2029,7 @@ input {
   background: var(--low-bg);
 }
 
-/* Accueil v2 */
+/* Home v2 */
 .tile-head {
   min-height: 24px;
 }
@@ -2110,7 +2110,7 @@ input {
   min-height: 32px;
 }
 
-/* Devoirs v2 */
+/* Homework v2 */
 .hw-summary {
   display: flex;
   flex-direction: column;
@@ -2168,7 +2168,7 @@ input {
   border-radius: var(--r-sm);
 }
 
-/* Messagerie v2 */
+/* Messages v2 */
 .search {
   flex: 1;
   display: flex;
@@ -2215,7 +2215,7 @@ input {
   margin-left: 4px;
 }
 
-/* Emploi du temps v2 */
+/* Timetable v2 */
 .week-nav {
   display: flex;
   gap: 2px;
@@ -2368,7 +2368,7 @@ input {
 }
 
 /* =====================================================================
-   Passe v3 — automatismes Outlook / Gmail, en simple
+   Pass v3 — Outlook / Gmail conventions, kept simple
    ===================================================================== */
 
 .sr-only {
@@ -2380,7 +2380,7 @@ input {
   white-space: nowrap;
 }
 
-/* Onglets « Tous | Non lus » soulignés (style Outlook) */
+/* Underlined "All | Unread" tabs (Outlook style) */
 .list-tabs {
   display: flex;
   gap: 18px;
@@ -2401,7 +2401,7 @@ input {
   border-bottom-color: var(--accent);
 }
 
-/* Recherche */
+/* Search */
 .search {
   background: var(--surface-2);
   border-color: transparent;
@@ -2436,7 +2436,7 @@ mark {
   padding: 0 1px;
 }
 
-/* Liste de messages (densité Outlook) */
+/* Message list (Outlook density) */
 .mail-items {
   padding: 4px 6px 8px;
 }
@@ -2513,7 +2513,7 @@ mark {
   overflow: hidden;
 }
 
-/* Lecture */
+/* Reading pane */
 .reader-meta {
   flex: 1;
   min-width: 0;
@@ -2551,7 +2551,7 @@ mark {
   }
 }
 
-/* --- Emploi du temps : barre façon Outlook + mini-calendrier --- */
+/* --- Timetable: Outlook-style toolbar + mini calendar --- */
 .today-btn {
   border: 1px solid var(--border-strong);
 }
@@ -2678,7 +2678,7 @@ mark {
   margin-top: 10px;
 }
 
-/* ---------- Mouvement réduit ---------- */
+/* ---------- Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -2696,8 +2696,8 @@ mark {
 }
 
 /* =====================================================================
-   Messagerie plein écran sur ordinateur (comme Outlook) :
-   menu | dossiers | liste | message, chaque colonne défile seule.
+   Full-screen messages on desktop (like Outlook):
+   menu | folders | list | message, each column scrolls on its own.
    ===================================================================== */
 @media (min-width: 960px) {
   .main-col.full {
@@ -2725,7 +2725,7 @@ mark {
     overflow-y: auto;
     overscroll-behavior: contain;
     min-height: 0;
-    /* Encadré conservé (carte arrondie), avec des marges autour */
+    /* Box kept (rounded card), with margins around it */
     height: calc(100% - 36px);
     margin: 18px 18px 18px 18px;
     padding: 36px clamp(28px, 4vw, 56px) 44px;
@@ -2748,7 +2748,7 @@ mark {
   }
 }
 
-/* Messagerie sur écran moyen : menu réduit aux icônes (comme Outlook) pour agrandir la lecture. */
+/* Messages on medium screens: icon-only menu (like Outlook) to enlarge the reading pane. */
 @media (min-width: 960px) and (max-width: 1439px) {
   .shell.mail-mode {
     grid-template-columns: 76px 1fr;
@@ -2777,8 +2777,8 @@ mark {
 }
 
 /* =====================================================================
-   Rythme commun : mêmes marges et espacements sur toutes les pages.
-   --gutter : marge de page · --gap : entre blocs · --pad : intérieur des cartes
+   Shared rhythm: same margins and spacing on every page.
+   --gutter: page margin · --gap: between blocks · --pad: inside cards
    ===================================================================== */
 :root {
   --gutter: 16px;
@@ -2824,7 +2824,7 @@ mark {
   padding: 14px var(--pad);
 }
 
-/* Recherche : champ plus grand, partout */
+/* Search: larger field, everywhere */
 .search {
   flex: none;
   height: 44px;
@@ -2857,7 +2857,7 @@ mark {
     padding: 0 20px;
   }
 
-  /* Messagerie : mêmes marges que le reste du site */
+  /* Messages: same margins as the rest of the site */
   .content-mail .mail-list {
     padding: var(--gap);
   }
@@ -2869,7 +2869,7 @@ mark {
 }
 
 /* =====================================================================
-   Messagerie : boîtes (Toutes · Famille · Léo · Zoé) en haut de la liste
+   Messages: mailboxes (Toutes · Famille · Léo · Zoé) at the top of the list
    ===================================================================== */
 .box-filter {
   flex: none;
@@ -2953,7 +2953,7 @@ mark {
   }
 }
 
-/* Sélecteur segmenté sur une ligne */
+/* Single-line segmented picker */
 .box-filter {
   gap: 2px;
   margin: 0;
@@ -3004,8 +3004,8 @@ mark {
 }
 
 /* =====================================================================
-   Nouvelles rubriques : vie scolaire, documents, ressources, séances.
-   Mêmes briques partout : carte-liste, ligne, icône teintée, fichier.
+   New sections: school life, documents, resources, lessons.
+   Same building blocks everywhere: list card, row, tinted icon, file.
    ===================================================================== */
 .center {
   text-align: center;
@@ -3017,14 +3017,14 @@ mark {
   overflow: hidden;
 }
 
-/* Teintes par nature d'événement (toujours accompagnées d'un libellé) */
+/* Hues per event type (always shown with a label) */
 .k-absence { --k: var(--low); --k-bg: var(--low-bg); }
 .k-retard { --k: var(--mid); --k-bg: var(--mid-bg); }
 .k-sanction { --k: var(--warn); --k-bg: var(--warn-bg); }
 .k-encouragement { --k: var(--top); --k-bg: var(--top-bg); }
 .k-info { --k: var(--accent); --k-bg: var(--accent-soft); }
 
-/* Cartes de synthèse cliquables */
+/* Clickable summary cards */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3066,7 +3066,7 @@ mark {
   color: var(--k, var(--muted));
 }
 
-/* Bandeau d'information */
+/* Info banner */
 .notice {
   display: flex;
   align-items: flex-start;
@@ -3084,7 +3084,7 @@ mark {
   color: var(--warn);
 }
 
-/* Carte-liste et lignes */
+/* List card and rows */
 .list-card {
   display: flex;
   flex-direction: column;
@@ -3151,7 +3151,7 @@ mark {
   color: var(--low);
 }
 
-/* Fichier téléchargeable */
+/* Downloadable file */
 .files {
   display: flex;
   flex-direction: column;
@@ -3229,7 +3229,7 @@ mark {
   gap: 6px;
 }
 
-/* Ressources : grille de blocs */
+/* Resources: block grid */
 .res-grid {
   display: grid;
   gap: var(--gap);
@@ -3291,7 +3291,7 @@ mark {
   background: var(--surface-2);
 }
 
-/* Informations de l'établissement (accueil) */
+/* School announcements (home) */
 .info-card {
   display: flex;
   flex-direction: column;
@@ -3308,12 +3308,12 @@ mark {
   border-top: 1px solid var(--border);
 }
 
-/* Onglets de page (Devoirs : travail à faire / séances) */
+/* Page tabs (Homework: to do / lessons) */
 .page-tabs {
   margin-bottom: -4px;
 }
 
-/* Mobile : onglets et filtres sur une ligne, défilables */
+/* Mobile: tabs and filters on one line, scrollable */
 .list-tabs {
   overflow-x: auto;
   scrollbar-width: none;
@@ -3334,7 +3334,7 @@ mark {
   }
 }
 
-/* ---------- Connexion : rester connecté ---------- */
+/* ---------- Login: stay signed in ---------- */
 .remember {
   display: flex;
   gap: 10px;
@@ -3358,7 +3358,7 @@ mark {
   line-height: 1.4;
 }
 
-/* ---------- Bandeau hors ligne ---------- */
+/* ---------- Offline banner ---------- */
 .offline-bar {
   display: flex;
   align-items: center;
@@ -3374,7 +3374,7 @@ mark {
   flex: 1;
 }
 
-/* ---------- Notes : outils, simulateur ---------- */
+/* ---------- Grades: tools, simulator ---------- */
 .notes-tools {
   display: flex;
   flex-wrap: wrap;
@@ -3482,7 +3482,7 @@ mark {
   }
 }
 
-/* ---------- Impression : seulement le contenu de la page ---------- */
+/* ---------- Print: page content only ---------- */
 @media print {
   .sidebar,
   .tabbar,
@@ -3528,7 +3528,7 @@ mark {
   }
 }
 
-/* ---------- Agenda : export ---------- */
+/* ---------- Calendar: export ---------- */
 .export-btn {
   margin-left: auto;
   border: 1px solid var(--border-strong);
@@ -3539,7 +3539,7 @@ mark {
   }
 }
 
-/* ---------- Recherche globale (⌘K) et aide des raccourcis ---------- */
+/* ---------- Global search (⌘K) and shortcuts help ---------- */
 .palette-backdrop {
   position: fixed;
   inset: 0;
@@ -3682,7 +3682,7 @@ kbd {
   }
 }
 
-/* Mode sombre : étiquettes colorées éclaircies pour rester lisibles (contraste AA). */
+/* Dark mode: colored tags lightened to stay readable (AA contrast). */
 @media (prefers-color-scheme: dark) {
   .tag,
   .mail-for {
@@ -3690,7 +3690,7 @@ kbd {
   }
 }
 @media (max-width: 640px) {
-  /* Agenda : « Exporter » sur la première ligne, à droite des flèches. */
+  /* Calendar: "Exporter" (Export) on the first line, right of the arrows. */
   .week-head .export-btn {
     order: 2;
   }

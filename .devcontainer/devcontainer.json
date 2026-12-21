@@ -5,6 +5,6 @@
   "postAttachCommand": "cd web && npm run dev",
   "forwardPorts": [5173],
   "portsAttributes": {
-    "5173": { "label": "Site EcoleDirecte", "onAutoForward": "openBrowser" }
+    "5173": { "label": "EcoleDirecte web app", "onAutoForward": "openBrowser" }
   }
 }

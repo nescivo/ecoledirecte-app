@@ -23,7 +23,7 @@ export default function DocumentsView({ client, eleve }: { client: EDClient; ele
   const { data, error, loading } = useLoad(() => client.documents(archive), [client, archive]);
   const [cat, setCat] = useState<Cat | undefined>();
 
-  // Compte parent : documents de l'enfant choisi + documents de la famille (sans élève associé).
+  // Parent account: the selected child's documents + family documents (not tied to a student).
   const mine = (d: EDDocument) => !client.isParent || !d.idEleve || d.idEleve === eleve.id;
   const lists = data ? (Object.fromEntries(CATS.map((c) => [c.id, (data[c.id] ?? []).filter(mine).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))])) as Record<Cat, EDDocument[]>) : undefined;
   const available = lists ? CATS.filter((c) => lists[c.id].length) : [];

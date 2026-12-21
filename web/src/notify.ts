@@ -1,7 +1,7 @@
-// Notifications sans serveur : tant que le site est ouvert (même dans un onglet en arrière-plan,
-// ou installé sur l'écran d'accueil), il vérifie régulièrement s'il y a du nouveau.
-// Aucune donnée ne quitte l'appareil ; seuls les identifiants déjà vus sont gardés pour comparer.
-// Le contenu reste discret (pas de valeur de note), car la notification peut s'afficher sur l'écran verrouillé.
+// Serverless notifications: as long as the site is open (even in a background tab,
+// or installed on the home screen), it regularly checks for anything new.
+// No data leaves the device; only the IDs already seen are kept for comparison.
+// Content stays discreet (no grade values), since the notification may show on the lock screen.
 
 import { useEffect } from 'react';
 import type { EDClient } from './api/ed';
@@ -20,7 +20,7 @@ export function notifyEnabled(): boolean {
   }
 }
 
-/** Demande l'autorisation au navigateur. Renvoie un message d'explication si ce n'est pas possible. */
+/** Asks the browser for permission. Returns an explanation message if that's not possible. */
 export async function enableNotify(): Promise<string | null> {
   if (!notifySupported()) {
     return /iPhone|iPad/.test(navigator.userAgent)
@@ -37,7 +37,7 @@ export function disableNotify() {
   try {
     localStorage.removeItem(KEY);
   } catch {
-    /* ignoré */
+    /* ignored */
   }
 }
 
@@ -60,11 +60,11 @@ function loadSeen(accountId: number): Seen | undefined {
 
 function saveSeen(accountId: number, s: Seen) {
   try {
-    // On ne garde que les plus récents : la liste ne grossit pas indéfiniment.
+    // Only the most recent are kept: the list doesn't grow forever.
     const cap = (a: string[]) => a.slice(-600);
     localStorage.setItem(seenKey(accountId), JSON.stringify({ messages: cap(s.messages), notes: cap(s.notes), devoirs: cap(s.devoirs) }));
   } catch {
-    /* ignoré */
+    /* ignored */
   }
 }
 
@@ -75,7 +75,7 @@ export interface Alert {
   tag: string;
 }
 
-/** Relève l'état actuel et renvoie ce qui est nouveau depuis la dernière fois (rien au premier passage). */
+/** Reads the current state and returns what's new since last time (nothing on the first run). */
 export async function check(client: EDClient): Promise<Alert[]> {
   const a = client.account;
   if (!a) return [];
@@ -164,7 +164,7 @@ async function show(alert: Alert) {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) return await reg.showNotification(alert.title, opts);
   } catch {
-    /* repli ci-dessous */
+    /* fallback below */
   }
   const n = new Notification(alert.title, opts);
   n.onclick = () => {
@@ -175,8 +175,8 @@ async function show(alert: Alert) {
 }
 
 /**
- * Vérifie toutes les 15 minutes (et au retour sur la page). Notification système si la page est en
- * arrière-plan, simple message dans la page sinon. Le premier passage enregistre l'état sans prévenir.
+ * Checks every 15 minutes (and when coming back to the page). System notification if the page is in
+ * the background, a simple in-page message otherwise. The first run records the state without notifying.
  */
 export function useNotifications(client: EDClient, enabled: boolean, inPage: (a: Alert) => void) {
   useEffect(() => {
@@ -187,7 +187,7 @@ export function useNotifications(client: EDClient, enabled: boolean, inPage: (a:
       if (running || !navigator.onLine) return;
       running = true;
       try {
-        // Les vérifications suivantes demandent des données à jour.
+        // Subsequent checks request fresh data.
         client.clearCache();
         const alerts = await check(client);
         if (!alive || !enabled) return;
@@ -199,7 +199,7 @@ export function useNotifications(client: EDClient, enabled: boolean, inPage: (a:
         running = false;
       }
     };
-    // Premier relevé : enregistre l'état sans vider le cache des écrans.
+    // First reading: record the state without clearing the screens' cache.
     check(client).catch(() => undefined);
     if (!enabled) return () => {
       alive = false;

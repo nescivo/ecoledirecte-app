@@ -1,11 +1,11 @@
-// Service worker : ouverture instantanée et hors ligne de l'interface.
-// Les données EcoleDirecte (/api/) ne passent jamais par ici : elles ne sont pas mises en cache par le navigateur.
-// Changer la version force le rechargement complet des copies locales.
+// Service worker: instant and offline loading of the interface.
+// EcoleDirecte data (/api/) never goes through here: it is not cached by the browser.
+// Changing the version forces a full reload of the local copies.
 const SHELL = 'shell-v1';
 const ASSETS = 'assets-v1';
 const MAX_ASSETS = 80;
 
-/** Page d'accueil et fichiers qu'elle charge (scripts, styles), pour un fonctionnement hors ligne dès l'installation. */
+/** Home page and the files it loads (scripts, styles), so the app works offline right after install. */
 async function precache() {
   const shell = await caches.open(SHELL);
   await shell.addAll(['/manifest.webmanifest', '/icons/icon-192.png']);
@@ -17,7 +17,7 @@ async function precache() {
   try {
     listed = await (await fetch('/precache.json', { cache: 'no-cache' })).json();
   } catch {
-    /* liste absente : seulement les fichiers de la page d'accueil */
+    /* no list: only the home page files */
   }
   const assets = [...new Set([...(html.match(/\/assets\/[^"'\s)]+/g) ?? []), ...listed])];
   if (assets.length) await (await caches.open(ASSETS)).addAll(assets);
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
 
-  // Pages : réseau d'abord (toujours la dernière version), copie locale hors ligne.
+  // Pages: network first (always the latest version), local copy when offline.
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
@@ -60,7 +60,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Fichiers du site (noms versionnés) : copie locale d'abord.
+  // Site files (versioned names): local copy first.
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
     e.respondWith(
       caches.match(req).then(
@@ -78,7 +78,7 @@ self.addEventListener('fetch', (e) => {
   }
 });
 
-// Notifications : un clic ouvre (ou ramène au premier plan) la page concernée.
+// Notifications: a click opens (or brings to the front) the relevant page.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const target = e.notification.data?.url || '/';

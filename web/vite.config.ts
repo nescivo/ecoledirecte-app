@@ -1,13 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-// @ts-ignore - module JS
+// @ts-ignore - JS module
 import { edProxy } from './server/edProxy.mjs';
 
 export default defineConfig({
   plugins: [
     react(),
     {
-      // Liste des fichiers du site, mis en cache par le service worker pour un usage hors ligne complet.
+      // List of the site's files, cached by the service worker for full offline use.
       name: 'precache-list',
       apply: 'build',
       generateBundle(_, bundle) {
@@ -23,7 +23,7 @@ export default defineConfig({
     },
   ],
   server: {
-    // Autorise l'adresse fournie par GitHub Codespaces (*.app.github.dev)
+    // Allow the URL provided by GitHub Codespaces (*.app.github.dev)
     allowedHosts: ['.app.github.dev'],
   },
 });

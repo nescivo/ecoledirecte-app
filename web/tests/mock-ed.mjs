@@ -1,4 +1,4 @@
-// Faux serveur EcoleDirecte pour les tests (données fictives). Port : MOCK_PORT (4011 par défaut).
+// Fake EcoleDirecte server for tests (fake data). Port: MOCK_PORT (4011 by default).
 import http from 'node:http';
 const b = (s) => Buffer.from(s).toString('base64');
 const SUBJ = [

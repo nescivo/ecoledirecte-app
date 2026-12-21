@@ -1,14 +1,14 @@
-// Règles communes aux deux proxys (serveur Node et Cloudflare Pages) : le proxy ne relaie que
-// les appels dont l'application a besoin, venant de l'application elle-même, à un rythme raisonnable.
-// Aucune dépendance à Node : ce fichier est aussi utilisé par la fonction Cloudflare.
+// Rules shared by both proxies (Node server and Cloudflare Pages): the proxy only relays the calls
+// the app needs, coming from the app itself, at a reasonable rate.
+// No Node dependency: this file is also used by the Cloudflare function.
 
-/** En-tête ajouté par l'application : un site tiers ne peut pas l'envoyer sans autorisation CORS (jamais accordée). */
+/** Header added by the app: a third-party site cannot send it without CORS permission (never granted). */
 export const APP_HEADER = 'x-mon-ecole';
 
 const ID = '\\d{1,10}';
 const DAY = '\\d{4}-\\d{2}-\\d{2}';
 
-/** Points d'accès EcoleDirecte utilisés par l'application, et verbes permis pour chacun. */
+/** EcoleDirecte endpoints used by the app, and the methods allowed for each. */
 const ROUTES = [
   [`login`, ['']],
   [`connexion/doubleauth`, ['get', 'post']],
@@ -31,7 +31,7 @@ const ROUTES = [
   [`cloud/E/${ID}`, ['get']],
 ].map(([p, verbs]) => ({ re: new RegExp(`^${p}\\.awp$`, 'i'), verbs }));
 
-/** Vérifie le chemin et le verbe demandés. Renvoie un message d'erreur, ou null si la requête est permise. */
+/** Checks the requested path and method. Returns an error message, or null if the request is allowed. */
 export function checkRoute(path, params) {
   const route = ROUTES.find((r) => r.re.test(path));
   if (!route) return 'Chemin non autorisé';
@@ -43,26 +43,26 @@ export function checkRoute(path, params) {
 const ALLOWED_PARAMS = new Set(['verbe', 'v', 'mode', 'archive', 'anneeArchive', 'fichierId', 'leTypeDeFichier', 'idfolder', 'orderBy', 'order', 'typeRecuperation', 'idClasseur', 'onlyRead', 'query', 'page', 'itemsPerPage', 'getAll', 'anneeMessages']);
 
 /**
- * Requête venue de l'application (même site) ? Les navigateurs envoient Origin / Sec-Fetch-Site ;
- * un site tiers ne peut ni les falsifier ni ajouter l'en-tête de l'application.
- * `allowed` : origines supplémentaires permises (variable ALLOWED_ORIGINS, séparées par des virgules).
+ * Does the request come from the app (same site)? Browsers send Origin / Sec-Fetch-Site;
+ * a third-party site can neither forge them nor add the app's header.
+ * `allowed`: extra allowed origins (ALLOWED_ORIGINS variable, comma-separated).
  */
 export function checkOrigin(get, selfOrigin, allowed = '') {
   if (get(APP_HEADER) !== '1') return 'Requête refusée';
   const origin = get('origin');
   const extra = allowed.split(',').map((x) => x.trim()).filter(Boolean);
   if (origin && extra.includes(origin)) return null;
-  // Navigateurs récents : leur propre verdict, impossible à falsifier depuis un autre site.
+  // Recent browsers: their own verdict, impossible to forge from another site.
   const site = get('sec-fetch-site');
   if (site) return site === 'same-origin' ? null : 'Origine refusée';
-  // Navigateurs plus anciens : comparaison de l'origine annoncée.
+  // Older browsers: compare the declared origin.
   if (origin && origin !== selfOrigin) return 'Origine refusée';
   return null;
 }
 
 /**
- * Limiteur de débit en mémoire (fenêtre glissante par adresse IP).
- * Sur Cloudflare, il ne vaut que pour une instance : à compléter par une règle de limitation Cloudflare.
+ * In-memory rate limiter (sliding window per IP address).
+ * On Cloudflare it only applies per instance: add a Cloudflare rate limiting rule on top of it.
  */
 export function rateLimiter({ perMinute = 240, loginPerMinute = 12 } = {}) {
   const hits = new Map();

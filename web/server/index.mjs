@@ -1,4 +1,4 @@
-// Serveur de production : sert le build (dist/) et le proxy /api/ed/*.
+// Production server: serves the build (dist/) and the /api/ed/* proxy.
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';

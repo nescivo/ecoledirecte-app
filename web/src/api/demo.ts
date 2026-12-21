@@ -1,7 +1,7 @@
 import { DEMO_FLAG } from './demoFlag';
-// Mode démo : un compte parent fictif avec deux enfants et une année complète de données.
-// Tout est généré dans le navigateur (aucun appel réseau), de façon déterministe
-// et relative à la date du jour, pour que l'app paraisse « vivante » toute l'année.
+// Demo mode: a fake parent account with two children and a full year of data.
+// Everything is generated in the browser (no network calls), deterministically
+// and relative to today's date, so the app feels "alive" all year round.
 
 import {
   EDClient,
@@ -30,9 +30,9 @@ import {
   type Periode,
 } from './ed';
 
-// ---------- utilitaires ----------
+// ---------- utilities ----------
 
-/** Générateur pseudo-aléatoire déterministe (mulberry32). */
+/** Deterministic pseudo-random generator (mulberry32). */
 function rng(seed: number) {
   return () => {
     seed |= 0;
@@ -55,7 +55,7 @@ function b64encode(s: string) {
   return btoa(bin);
 }
 
-// ---------- référentiel ----------
+// ---------- reference data ----------
 
 interface Subject {
   code: string;
@@ -87,9 +87,9 @@ interface Child {
   prenom: string;
   nom: string;
   classe: string;
-  /** niveau moyen par matière (sur 20) */
+  /** average level per subject (out of 20) */
   level: Record<string, number>;
-  /** emploi du temps type : jour (1=lundi) -> liste [début, fin, code, salle] */
+  /** typical timetable: day (1=Monday) -> list of [start, end, code, room] */
   week: Record<number, [string, string, string, string][]>;
 }
 
@@ -124,7 +124,7 @@ const CHILDREN: Child[] = [
   },
 ];
 
-// ---------- périodes ----------
+// ---------- periods ----------
 
 function periodesFor(today: Date) {
   const [y1, y2] = schoolYear(today).split('-').map(Number);
@@ -135,7 +135,7 @@ function periodesFor(today: Date) {
   ];
 }
 
-// ---------- génération ----------
+// ---------- generation ----------
 
 function genNotes(child: Child, today: Date): NotesData {
   const r = rng(child.id);
@@ -153,7 +153,7 @@ function genNotes(child: Child, today: Date): NotesData {
         while (date.getDay() === 0 || date.getDay() === 6) date = addDays(date, 1);
         if (date > today) continue;
         const sur = r() < 0.18 ? 10 : 20;
-        const trend = (i / count - 0.5) * (r() * 2 - 0.6); // légère progression
+        const trend = (i / count - 0.5) * (r() * 2 - 0.6); // slight progression
         const raw = Math.max(2, Math.min(20, level + trend + (r() - 0.5) * 6.5));
         const v = Math.round((raw * sur) / 20 * 2) / 2;
         const abs = r() < 0.03;
@@ -194,7 +194,7 @@ function genNotes(child: Child, today: Date): NotesData {
       .map((s) => ({ codeMatiere: s.code, discipline: s.libelle, coef: s.coef, moyenne: avgOf(inP.filter((n) => n.codeMatiere === s.code)) }))
       .filter((d) => !isNaN(d.moyenne));
     const gen = disciplines.reduce((a, d) => a + d.moyenne * d.coef, 0) / (disciplines.reduce((a, d) => a + d.coef, 0) || 1);
-    // Moyennes de classe fictives, stables d'un affichage à l'autre.
+    // Fake class averages, stable from one render to the next.
     const cls = (code: string) => {
       const x = rng(hash(`${child.id}:${p.id}:${code}`));
       const avg = 11.4 + x() * 2.6;
@@ -304,7 +304,7 @@ const MESSAGES: { box: 'F' | 'E1001' | 'E1002'; from: string; subject: string; d
   { box: 'F', from: 'Principal', subject: 'Bienvenue à tous', daysAgo: 30, hour: '08:00', read: true, body: '<p>Madame, Monsieur,</p><p>Toute l’équipe du collège vous souhaite une excellente année scolaire. Consultez régulièrement cet espace pour suivre la scolarité de votre enfant.</p><p>Le principal</p>' },
 ];
 
-// ---------- contenu des séances ----------
+// ---------- lesson content ----------
 
 const SEANCES: Record<string, string[]> = {
   FRANC: ['Lecture analytique de l’extrait {n} du roman : relevé des procédés d’écriture.', 'Leçon : les propositions subordonnées relatives, exercices d’application.', 'Correction de la rédaction et méthode du paragraphe argumenté.'],
@@ -345,7 +345,7 @@ function genSeances(child: Child, date: Date): DevoirsJour['matieres'] {
     });
 }
 
-// ---------- vie scolaire ----------
+// ---------- school life ----------
 
 function genVieScolaire(child: Child, today: Date): VieScolaireData {
   const d = (n: number) => isoDate(addDays(today, -n));
@@ -407,9 +407,9 @@ function genDocuments(archive: string, today: Date): DocumentsData {
   return out;
 }
 
-// ---------- fichiers PDF de démonstration ----------
+// ---------- demo PDF files ----------
 
-/** Petit PDF valide (une page de texte), pour que les téléchargements de la démo fonctionnent. */
+/** Small valid PDF (one page of text), so that demo downloads work. */
 function demoPdf(title: string, lines: string[]): Blob {
   const ascii = (t: string) =>
     t
@@ -474,7 +474,7 @@ function findNode(n: CloudNode, id: string): CloudNode | undefined {
   return undefined;
 }
 
-// ---------- client démo ----------
+// ---------- demo client ----------
 
 export class DemoClient extends EDClient {
   readonly isDemo: boolean = true;
@@ -499,7 +499,7 @@ export class DemoClient extends EDClient {
     try {
       sessionStorage.setItem(DemoClient.FLAG, '1');
     } catch {
-      /* ignoré */
+      /* ignored */
     }
     return 'ok';
   }
@@ -556,14 +556,14 @@ export class DemoClient extends EDClient {
         contenu: b64encode(d.contenu),
         effectue: d.effectue,
         donneLe: d.donneLe,
-        // Une fiche jointe pour certains devoirs
+        // An attached worksheet for some homework
         documents: d.idDevoir % 3 === 0 ? [{ id: 80000 + d.idDevoir, libelle: `Fiche — ${d.matiere}.pdf`, taille: 120_000 + (d.idDevoir % 7) * 31_000 }] : [],
       },
     }));
     return { date, matieres: [...devoirs, ...seances] };
   }
 
-  // Devoirs cochés/décochés pendant la démo (conservés dans l'onglet).
+  // Homework checked/unchecked during the demo (kept in the tab).
   private static DONE_KEY = 'ed-demo-done';
   private doneOverrides(): Record<string, boolean> {
     try {
@@ -580,7 +580,7 @@ export class DemoClient extends EDClient {
     try {
       sessionStorage.setItem(DemoClient.DONE_KEY, JSON.stringify(o));
     } catch {
-      /* ignoré */
+      /* ignored */
     }
     await this.patchDevoirCache(eleveId, idDevoir, fait);
   }
@@ -613,7 +613,7 @@ export class DemoClient extends EDClient {
     return { ...rest, read: true, html: body };
   }
 
-  // ----- nouvelles rubriques -----
+  // ----- new sections -----
 
   moduleEnabled() {
     return true;

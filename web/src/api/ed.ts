@@ -1,10 +1,9 @@
-// Client de l'API EcoleDirecte (non officielle, documentée par la communauté :
-// https://github.com/EduWireApps/ecoledirecte-api-docs). Les formats peuvent changer.
-// Ce fichier sert aussi de référence pour le portage Swift de l'app iOS.
+// EcoleDirecte API client (unofficial, documented by the community:
+// https://github.com/EduWireApps/ecoledirecte-api-docs). Formats may change.
 
 import { isNetworkError, offline, rememberEnabled, sessionStore } from './offline';
 
-/** En-tête propre à l'application, exigé par le proxy (voir server/guard.mjs). */
+/** App-specific header, required by the proxy (see server/guard.mjs). */
 const APP_HEADER = 'X-Mon-Ecole';
 
 export class EDError extends Error {
@@ -36,7 +35,7 @@ export interface EDModule {
 export interface Account {
   id: number;
   modules?: EDModule[];
-  typeCompte: string; // "E" = élève, "1" = parent/famille
+  typeCompte: string; // "E" = student, "1" = parent/family
   prenom: string;
   nom: string;
   nomEtablissement?: string;
@@ -57,7 +56,7 @@ export interface DoubleAuthAnswer {
   cv: string;
 }
 
-// ---------- utilitaires ----------
+// ---------- utilities ----------
 
 export function b64decode(s?: string | null): string {
   if (!s) return '';
@@ -69,7 +68,7 @@ export function b64decode(s?: string | null): string {
   }
 }
 
-/** Année scolaire "2026-2027" (bascule au 1er août). */
+/** School year "2026-2027" (switches on August 1st). */
 export function schoolYear(d = new Date()): string {
   const y = d.getFullYear();
   return d.getMonth() >= 7 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
@@ -80,12 +79,12 @@ export function isoDate(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-// ---------- appareil reconnu ----------
-// Après la question de sécurité, EcoleDirecte renvoie cn/cv : les renvoyer (avec le même uuid)
-// aux connexions suivantes fait reconnaître l'appareil, comme l'application officielle.
-// Sans cela, chaque connexion est vue comme un nouvel appareil : question de sécurité et mail
-// d'alerte à chaque fois. Gardé seulement si « Rester connecté » est coché, et conservé à la
-// déconnexion (ce ne sont pas des identifiants : ils ne permettent pas de se connecter seuls).
+// ---------- recognized device ----------
+// After the security question, EcoleDirecte returns cn/cv: sending them back (with the same uuid)
+// on later logins makes the device recognized, like the official app.
+// Without this, every login is seen as a new device: security question and alert email
+// every time. Kept only if "Stay signed in" is checked, and kept on logout
+// (these are not credentials: they cannot be used to sign in on their own).
 
 const DEVICE_KEY = 'ed-device';
 
@@ -108,7 +107,7 @@ function writeDevice(d: DeviceTrust | undefined) {
     if (d) localStorage.setItem(DEVICE_KEY, JSON.stringify(d));
     else localStorage.removeItem(DEVICE_KEY);
   } catch {
-    /* stockage indisponible */
+    /* storage unavailable */
   }
 }
 
@@ -118,12 +117,12 @@ const faKey = (identifiant: string) => identifiant.trim().toLowerCase();
 
 export class EDClient {
   private token = '';
-  // Second jeton renvoyé par EcoleDirecte (en-tête "2FA-Token"), à renvoyer à chaque appel.
+  // Second token returned by EcoleDirecte ("2FA-Token" header), sent back on every call.
   private twofaToken = '';
   private uuid = '';
   private gtk = '';
-  // Cookies reçus à l'étape GTK, renvoyés tels quels à chaque appel (comme le client officiel).
-  // Ils ne sont PAS mis à jour par les réponses suivantes : EcoleDirecte les efface au login.
+  // Cookies received at the GTK step, sent back as is on every call (like the official client).
+  // They are NOT updated by later responses: EcoleDirecte clears them at login.
   private cookies = new Map<string, string>();
 
   private mergeCookies(pairs: string[]) {
@@ -140,16 +139,16 @@ export class EDClient {
   private get cookie() {
     return [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
   }
-  // Le token change à chaque réponse : on sérialise les appels pour toujours envoyer le dernier.
+  // The token changes with every response: calls are serialized so the latest one is always sent.
   private queue: Promise<unknown> = Promise.resolve();
   account?: Account;
 
-  // Cache des requêtes de données : changer d'onglet est instantané, sans rappeler l'API.
+  // Cache of data requests: switching tabs is instant, without calling the API again.
   protected cache = new Map<string, Promise<unknown>>();
   private memo<T>(key: string, fn: () => Promise<T>): Promise<T> {
     let p = this.cache.get(key) as Promise<T> | undefined;
     if (!p) {
-      // Hors ligne : dernière version gardée sur l'appareil (si « Rester connecté »).
+      // Offline: latest version kept on the device (if "Stay signed in").
       const stored = `${this.account?.id ?? 0}:${key}`;
       p = fn().then(
         (v) => {
@@ -173,14 +172,14 @@ export class EDClient {
     return p;
   }
 
-  /** Données affichées depuis l'appareil faute de réseau (`since` : date de la copie). */
+  /** Data shown from the device for lack of network (`since`: date of the copy). */
   onOffline?: (since: number) => void;
   readonly isDemo: boolean = false;
 
-  /** Appelé quand EcoleDirecte signale une session expirée (520/525). */
+  /** Called when EcoleDirecte reports an expired session (520/525). */
   onExpired?: () => void;
 
-  // ----- persistance de session (onglet courant uniquement, jamais le mot de passe) -----
+  // ----- session persistence (current tab only, never the password) -----
 
   static readonly STORAGE_KEY = 'ed-session';
 
@@ -199,11 +198,11 @@ export class EDClient {
         }),
       );
     } catch {
-      /* stockage indisponible : la session ne survivra pas au rechargement */
+      /* storage unavailable: the session won't survive a reload */
     }
   }
 
-  /** Recrée un client à partir de la session de l'onglet, s'il y en a une. */
+  /** Recreates a client from the tab's session, if there is one. */
   static restore(): EDClient | undefined {
     try {
       const raw = sessionStore()?.getItem(EDClient.STORAGE_KEY);
@@ -227,7 +226,7 @@ export class EDClient {
       sessionStorage.removeItem(EDClient.STORAGE_KEY);
       localStorage.removeItem(EDClient.STORAGE_KEY);
     } catch {
-      /* ignoré */
+      /* ignored */
     }
     offline.clear();
   }
@@ -246,8 +245,8 @@ export class EDClient {
   }
 
   /**
-   * `auth` = étape de connexion (login / double authentification) : on n'utilise alors que les jetons
-   * renvoyés par la réponse précédente (aucun si elle n'en a pas renvoyé), comme le client officiel.
+   * `auth` = login step (login / two-factor authentication): only the tokens returned by the
+   * previous response are used (none if it returned none), like the official client.
    */
   call<T = any>(path: string, query: string, body: object = {}, auth = false): Promise<EDResponse<T>> {
     const run = () => this.rawCall<T>(path, query, body, auth);
@@ -266,7 +265,7 @@ export class EDClient {
     const r = await fetch(`/api/ed/${path}${query ? `?${query}` : ''}`, {
       method: 'POST',
       headers,
-      // Le JSON entier est encodé une seule fois (les valeurs, mot de passe compris, restent brutes dedans).
+      // The whole JSON is encoded once (values, password included, stay raw inside it).
       body: 'data=' + encodeURIComponent(JSON.stringify(body)),
     });
     const headerTwofa = r.headers.get('x-ed-2fa-token');
@@ -284,10 +283,10 @@ export class EDClient {
     } catch {
       throw new EDError(r.status, `Réponse invalide d'EcoleDirecte (HTTP ${r.status})`);
     }
-    // Jeton dans le corps : toujours pris hors connexion ; pendant la connexion, seulement en secours
-    // quand le login réussit sans jeton dans les en-têtes.
+    // Token in the body: always used outside login; during login, only as a fallback
+    // when login succeeds without a token in the headers.
     if (json.token && (!auth || (json.code === 200 && !this.token))) this.token = json.token;
-    // Les jetons changent à chaque réponse : on sauvegarde l'état à jour (une fois connecté).
+    // Tokens change with every response: save the up-to-date state (once signed in).
     if (!auth) this.persist();
     return json;
   }
@@ -307,13 +306,13 @@ export class EDClient {
     return json.data;
   }
 
-  // ----- authentification -----
+  // ----- authentication -----
 
-  /** Renvoie "2fa" si EcoleDirecte demande la question de sécurité (code 250). */
+  /** Returns "2fa" if EcoleDirecte asks the security question (code 250). */
   async login(identifiant: string, motdepasse: string, fa?: DoubleAuthAnswer): Promise<'ok' | '2fa'> {
     await this.ensureGtk();
     const keep = rememberEnabled();
-    // « Rester connecté » décoché : l'appareil n'est plus mémorisé.
+    // "Stay signed in" unchecked: the device is no longer remembered.
     if (!keep) writeDevice(undefined);
     const device = keep ? readDevice() : undefined;
     if (!this.uuid) this.uuid = device?.uuid ?? crypto.randomUUID();
@@ -326,11 +325,11 @@ export class EDClient {
       uuid: this.uuid,
       fa: known ? [known] : [],
     };
-    // Après la question de sécurité, cn/cv sont envoyés directement dans le corps.
+    // After the security question, cn/cv are sent directly in the body.
     if (fa) Object.assign(body, { cn: fa.cn, cv: fa.cv });
     const json = await this.call<{ accounts: Account[] }>('login.awp', '', body, true);
     if (json.code === 250) {
-      // Appareil plus reconnu (cn/cv périmés) : on les oublie, la question sera reposée.
+      // Device no longer recognized (stale cn/cv): forget them, the question will be asked again.
       if (known && device) {
         delete device.fa[faKey(identifiant)];
         writeDevice(device);
@@ -358,13 +357,13 @@ export class EDClient {
     };
   }
 
-  /** `raw` = la proposition telle que reçue (base64). */
+  /** `raw` = the answer option as received (base64). */
   async answerQCM(raw: string): Promise<DoubleAuthAnswer> {
     const d = this.check(await this.call<any>('connexion/doubleauth.awp', 'verbe=post', { choix: raw }, true));
     return { cn: d.cn, cv: d.cv };
   }
 
-  // ----- compte -----
+  // ----- account -----
 
   get isParent() {
     return this.account?.typeCompte !== 'E';
@@ -385,7 +384,7 @@ export class EDClient {
     }));
   }
 
-  // ----- données -----
+  // ----- data -----
 
   async notes(eleveId: number) {
     return this.memo(`notes:${eleveId}`, async () => this.check(await this.call<NotesData>(`eleves/${eleveId}/notes.awp`, 'verbe=get', { anneeScolaire: '' })));
@@ -401,7 +400,7 @@ export class EDClient {
     ));
   }
 
-  /** Devoirs à venir, indexés par date "YYYY-MM-DD". */
+  /** Upcoming homework, indexed by "YYYY-MM-DD" date. */
   async devoirs(eleveId: number) {
     return this.memo(`devoirs:${eleveId}`, async () => this.check(await this.call<Record<string, DevoirResume[]>>(`Eleves/${eleveId}/cahierdetexte.awp`, 'verbe=get', {})));
   }
@@ -410,9 +409,9 @@ export class EDClient {
     return this.memo(`devoirs:${eleveId}:${date}`, async () => this.check(await this.call<DevoirsJour>(`Eleves/${eleveId}/cahierdetexte/${date}.awp`, 'verbe=get', {})));
   }
 
-  // ----- devoirs : marquer comme fait -----
+  // ----- homework: mark as done -----
 
-  /** Coche / décoche un devoir. Met aussi à jour les données en cache. */
+  /** Checks / unchecks a homework item. Also updates cached data. */
   async setDevoirFait(eleveId: number, idDevoir: number, fait: boolean) {
     this.check(
       await this.call(`Eleves/${eleveId}/cahierdetexte.awp`, 'verbe=put', {
@@ -434,18 +433,18 @@ export class EDClient {
           for (const list of Object.values(data) as DevoirResume[][]) for (const d of list) if (d.idDevoir === idDevoir) d.effectue = fait;
         }
       } catch {
-        /* entrée en erreur : ignorée */
+        /* failed entry: ignored */
       }
     }
   }
 
-  // ----- messagerie -----
+  // ----- messages -----
 
   /**
-   * Boîtes de réception consultables.
-   * Compte élève : la sienne. Compte parent : celle de la famille + celle de chaque enfant
-   * (EcoleDirecte permet aux parents de lire les messages de leurs enfants), ce qui permet
-   * de savoir à qui chaque message est adressé.
+   * Readable mailboxes.
+   * Student account: their own. Parent account: the family's + each child's
+   * (EcoleDirecte lets parents read their children's messages), which shows
+   * who each message is addressed to.
    */
   mailboxes(): Mailbox[] {
     const a = this.account!;
@@ -466,7 +465,7 @@ export class EDClient {
           const data = await this.fetchBox(box);
           for (const m of data.messages?.received ?? []) items.push({ ...m, box: box.key });
         } catch (e) {
-          // La boîte de la famille (ou de l'élève) est indispensable ; celles des enfants sont facultatives.
+          // The family (or student) mailbox is required; the children's are optional.
           if (box.kind === 'famille' || boxes.length === 1) throw e;
           unavailable.push(box.label);
         }
@@ -497,7 +496,7 @@ export class EDClient {
       const d = this.check(
         await this.call<any>(`${box.base}/messages/${m.id}.awp`, 'verbe=get&mode=destinataire', { anneeMessages: schoolYear() }),
       );
-      // Ouvrir un message le marque comme lu côté EcoleDirecte : on reflète ça dans la liste en cache.
+      // Opening a message marks it as read on EcoleDirecte: reflect that in the cached list.
       m.read = true;
       return {
         ...d,
@@ -509,8 +508,8 @@ export class EDClient {
   }
 
   /**
-   * Texte brut d'un message, pour la recherche. Uniquement pour les messages déjà lus :
-   * récupérer un message non lu le marquerait comme lu chez EcoleDirecte.
+   * Plain text of a message, for search. Only for messages already read:
+   * fetching an unread message would mark it as read on EcoleDirecte.
    */
   async messageText(m: MessageResume): Promise<string | undefined> {
     if (!m.read) return undefined;
@@ -518,11 +517,11 @@ export class EDClient {
     return new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
   }
 
-  // ----- modules activés par l'établissement -----
+  // ----- modules enabled by the school -----
 
   /**
-   * Faux uniquement si EcoleDirecte indique explicitement que le module est désactivé
-   * (pour l'élève choisi, ou pour le compte). Codes : VIE_SCOLAIRE, DOCUMENTS_ELEVE, CLOUD…
+   * False only if EcoleDirecte explicitly says the module is disabled
+   * (for the selected student, or for the account). Codes: VIE_SCOLAIRE, DOCUMENTS_ELEVE, CLOUD…
    */
   moduleEnabled(code: string, eleveId?: number): boolean {
     const a = this.account;
@@ -535,7 +534,7 @@ export class EDClient {
     return true;
   }
 
-  // ----- vie scolaire -----
+  // ----- school life -----
 
   async vieScolaire(eleveId: number) {
     return this.memo(`vs:${eleveId}`, async () => {
@@ -544,7 +543,7 @@ export class EDClient {
     });
   }
 
-  /** Carnet de correspondance : structure peu documentée, lue avec prudence. */
+  /** Correspondence book: poorly documented structure, parsed defensively. */
   async carnet(eleveId: number) {
     return this.memo(`carnet:${eleveId}`, async () => {
       const d = this.check(await this.call<any>(`eleves/${eleveId}/eleveCarnetCorrespondance.awp`, 'verbe=get', {}));
@@ -563,13 +562,13 @@ export class EDClient {
 
   // ----- documents -----
 
-  /** `archive` : "" pour l'année en cours, "2024-2025" pour une année passée. */
+  /** `archive`: "" for the current year, "2024-2025" for a past year. */
   async documents(archive = ''): Promise<DocumentsData> {
     return this.memo(`docs:${archive}`, async () => {
       const q = `verbe=get&archive=${encodeURIComponent(archive)}`;
       let d: any;
       if (this.isParent) {
-        // Compte famille : familledocuments ; à défaut, la route des élèves.
+        // Family account: familledocuments; otherwise, the student route.
         try {
           d = this.check(await this.call<any>('familledocuments.awp', q, {}));
         } catch (e) {
@@ -587,11 +586,11 @@ export class EDClient {
     });
   }
 
-  // ----- téléchargement de fichiers -----
+  // ----- file downloads -----
 
   /**
-   * Télécharge un fichier EcoleDirecte (document, pièce jointe, fichier du cahier de textes, menu…).
-   * Renvoie le contenu binaire ; EcoleDirecte répond en JSON en cas d'erreur.
+   * Downloads an EcoleDirecte file (document, attachment, homework book file, menu…).
+   * Returns the binary content; EcoleDirecte answers with JSON on error.
    */
   download(f: FileRef): Promise<Blob> {
     const run = async () => {
@@ -634,9 +633,9 @@ export class EDClient {
     return p;
   }
 
-  // ----- cahier de textes : contenu des séances -----
+  // ----- homework book: lesson content -----
 
-  /** Contenu des séances (et devoirs) d'une semaine, jour par jour. */
+  /** Lesson content (and homework) for a week, day by day. */
   async seances(eleveId: number, days: string[]) {
     const out: Record<string, DevoirsJour> = {};
     for (const d of days) {
@@ -650,7 +649,7 @@ export class EDClient {
     return out;
   }
 
-  // ----- informations de l'établissement -----
+  // ----- school announcements -----
 
   async infos(eleveId: number): Promise<PostIt[]> {
     return this.memo(`infos:${eleveId}`, async () => {
@@ -666,7 +665,7 @@ export class EDClient {
     });
   }
 
-  // ----- ressources -----
+  // ----- resources -----
 
   async manuels(eleveId: number): Promise<Manuel[]> {
     return this.memo(`manuels:${eleveId}`, async () => this.check(await this.call<Manuel[]>(`Eleves/${eleveId}/manuelsNumeriques.awp`, 'verbe=get', {})) ?? []);
@@ -707,7 +706,7 @@ export class EDClient {
     });
   }
 
-  /** Cloud de l'élève (lecture seule). `folder` : identifiant du dossier, racine si absent. */
+  /** The student's cloud (read-only). `folder`: folder ID, root if missing. */
   async cloud(eleveId: number, folder?: string): Promise<CloudNode> {
     return this.memo(`cloud:${eleveId}:${folder ?? ''}`, async () => {
       const d = this.check(await this.call<any[]>(`cloud/E/${eleveId}.awp`, `verbe=get${folder ? `&idfolder=${encodeURIComponent(folder)}` : ''}`, {}));
@@ -728,11 +727,11 @@ export interface Mailbox {
 export interface Inbox {
   items: MessageResume[];
   boxes: Mailbox[];
-  /** Boîtes des enfants que EcoleDirecte n'a pas laissé lire. */
+  /** Children's mailboxes EcoleDirecte didn't allow reading. */
   unavailable: string[];
 }
 
-// ---------- types des réponses (champs utilisés) ----------
+// ---------- response types (fields used) ----------
 
 export interface Note {
   id: number;
@@ -756,7 +755,7 @@ export interface Periode {
   cloture?: boolean;
   ensembleMatieres?: {
     moyenneGenerale?: string;
-    /** Moyennes de la classe (si l'établissement les publie). */
+    /** Class averages (if the school publishes them). */
     moyenneClasse?: string;
     moyenneMin?: string;
     moyenneMax?: string;
@@ -825,7 +824,7 @@ export interface DevoirsJour {
 
 export interface MessageResume {
   id: number;
-  /** Boîte de réception d'origine (voir Mailbox.key). */
+  /** Source mailbox (see Mailbox.key). */
   box?: string;
   subject: string;
   date: string;
@@ -849,7 +848,7 @@ export interface MessageDetail extends MessageResume {
   files?: MessageFile[];
 }
 
-/** Fichier téléchargeable via telechargement.awp. `kind` absent = document administratif / bulletin. */
+/** File downloadable via telechargement.awp. No `kind` = administrative document / report card. */
 export interface FileRef {
   id: number | string;
   kind?: 'FICHIER_CDT' | 'PIECE_JOINTE' | 'CLOUD' | 'FICHIER_MENU_RESTAURATION';

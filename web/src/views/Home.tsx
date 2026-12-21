@@ -27,7 +27,7 @@ function minutesLabel(min: number) {
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
-/** Note saisie il y a moins de 4 jours. */
+/** Grade entered less than 4 days ago. */
 export const isNew = (n: Note) => (Date.now() - +parseDate(n.dateSaisie ?? n.date)) / 86_400_000 < 4;
 
 export default function HomeView({ client, eleve, go }: { client: EDClient; eleve: Student; go: (t: Tab) => void }) {
@@ -71,9 +71,9 @@ export default function HomeView({ client, eleve, go }: { client: EDClient; elev
   );
 }
 
-// ---------- informations de l'établissement (post-it) ----------
+// ---------- school announcements (sticky note) ----------
 
-/** "09/12/2026" ou "2026-12-09" → "9 déc." */
+/** "09/12/2026" or "2026-12-09" → "9 déc." */
 function frDate(s: string) {
   const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
   return shortDate(m ? `${m[3]}-${m[2]}-${m[1]}` : s.slice(0, 10));
@@ -110,7 +110,7 @@ function SchoolInfo({ client, eleveId }: { client: EDClient; eleveId: number }) 
   );
 }
 
-// ---------- tuile générique ----------
+// ---------- generic tile ----------
 
 function Tile({ title, icon, className = '', onOpen, action = 'Voir', children }: { title: string; icon: IconName; className?: string; onOpen: () => void; action?: string; children: ReactNode }) {
   return (
@@ -136,7 +136,7 @@ function TileState({ loading, error }: { loading: boolean; error?: string }) {
 
 type TileProps<T> = { data?: T; loading: boolean; error?: string; onOpen: () => void };
 
-// ---------- Aujourd'hui : cours en cours / suivant + reste de la journée ----------
+// ---------- Today: current / next lesson + rest of the day ----------
 
 function Today({ data, loading, error, now, onOpen }: TileProps<Cours[]> & { now: Date }) {
   const courses = (data ?? []).filter((c) => !c.isAnnule).sort((a, b) => a.start_date.localeCompare(b.start_date));
@@ -216,7 +216,7 @@ function Today({ data, loading, error, now, onOpen }: TileProps<Cours[]> & { now
   );
 }
 
-// ---------- Moyenne ----------
+// ---------- Average ----------
 
 function AverageTile({ data, loading, error, onOpen }: TileProps<NotesData>) {
   const p = data ? currentPeriode(data.periodes) : undefined;
@@ -238,7 +238,7 @@ function AverageTile({ data, loading, error, onOpen }: TileProps<NotesData>) {
   );
 }
 
-// ---------- Dernières notes ----------
+// ---------- Latest grades ----------
 
 function LatestGrades({ notes, loading, error, onOpen }: { notes?: Note[]; loading: boolean; error?: string; onOpen: () => void }) {
   const latest = (notes ?? []).slice().sort((a, b) => (b.dateSaisie ?? b.date).localeCompare(a.dateSaisie ?? a.date)).slice(0, 4);
@@ -274,14 +274,14 @@ function LatestGrades({ notes, loading, error, onOpen }: { notes?: Note[]; loadi
   );
 }
 
-// ---------- Devoirs (cochables) ----------
+// ---------- Homework (checkable) ----------
 
 function Homework({ hw, onOpen }: { hw: ReturnType<typeof useDevoirs>; onOpen: () => void }) {
   const today = isoDay(new Date());
   const dates = Object.keys(hw.data ?? {})
     .filter((d) => d >= today)
     .sort();
-  // Premier jour qui a encore quelque chose à faire (sinon le premier jour).
+  // First day that still has something to do (otherwise the first day).
   const first = dates.find((d) => hw.data![d].some((x) => !x.effectue)) ?? dates[0];
   const items = first ? hw.data![first] : [];
   const todo = items.filter((d) => !d.effectue).length;
@@ -312,7 +312,7 @@ function Homework({ hw, onOpen }: { hw: ReturnType<typeof useDevoirs>; onOpen: (
   );
 }
 
-// ---------- Messagerie ----------
+// ---------- Messages ----------
 
 function InboxTile({ client, data, loading, error, onOpen }: TileProps<Inbox> & { client: EDClient }) {
   const list = data?.items ?? [];

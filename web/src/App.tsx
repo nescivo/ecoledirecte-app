@@ -9,7 +9,7 @@ import HomeView from './views/Home';
 import { Skeleton } from './ui';
 import { Palette, ShortcutsHelp } from './Palette';
 
-// Rubriques chargées à la première ouverture : l'accueil s'affiche plus vite.
+// Sections loaded when first opened: the home screen shows up faster.
 const NotesView = lazy(() => import('./views/Notes'));
 const EdtView = lazy(() => import('./views/EmploiDuTemps'));
 const DevoirsView = lazy(() => import('./views/Devoirs'));
@@ -25,9 +25,9 @@ interface TabDef {
   label: string;
   short: string;
   icon: IconName;
-  /** Code du module EcoleDirecte : l'onglet est masqué si l'établissement l'a désactivé. */
+  /** EcoleDirecte module code: the tab is hidden if the school has disabled it. */
   module?: string;
-  /** Sur mobile, rangé dans « Plus ». */
+  /** On mobile, moved under "Plus" (More). */
   more?: boolean;
 }
 const ALL_TABS: TabDef[] = [
@@ -43,7 +43,7 @@ const ALL_TABS: TabDef[] = [
 const PLUS: TabDef = { id: 'plus', label: 'Plus', short: 'Plus', icon: 'more' };
 
 export default function App() {
-  // Session reprise après un rechargement de la page (la démo est chargée à part).
+  // Session restored after a page reload (the demo is loaded separately).
   const [restored] = useState(() => (demoActive() ? undefined : EDClient.restore()));
   const [client, setClient] = useState<EDClient>(() => restored ?? new EDClient());
   const [loggedIn, setLoggedIn] = useState(!!restored);
@@ -62,14 +62,14 @@ export default function App() {
   }, [resuming]);
 
   const logout = (message = '') => {
-    // Déconnexion volontaire : plus rien n'est gardé sur l'appareil.
+    // Explicit logout: nothing is kept on the device anymore.
     if (!message) setRemember(false);
     EDClient.forget();
     forgetDemo();
     try {
       sessionStorage.removeItem(UI_KEY);
     } catch {
-      /* ignoré */
+      /* ignored */
     }
     setClient(new EDClient());
     setLoggedIn(false);
@@ -106,7 +106,7 @@ function loadUi(): { student?: number } {
 }
 
 // ---------------------------------------------------------------------------
-// Connexion
+// Login
 // ---------------------------------------------------------------------------
 
 const LANDING_FEATURES: { icon: IconName; title: string; text: string }[] = [
@@ -312,19 +312,19 @@ function Login({ client, notice, onDone }: { client: EDClient; notice: string; o
 }
 
 // ---------------------------------------------------------------------------
-// Coque de l'application
+// App shell
 // ---------------------------------------------------------------------------
 
 function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: string) => void }) {
   const students = useMemo(() => client.students(), [client]);
   const [ui] = useState(loadUi);
   const [student, setStudent] = useState<Student | undefined>(() => students.find((s) => s.id === ui.student) ?? students[0]);
-  // Onglets proposés par l'établissement pour l'élève affiché.
+  // Tabs offered by the school for the displayed student.
   const TABS = ALL_TABS.filter((t) => !t.module || client.moduleEnabled(t.module, student?.id));
   const mobileTabs = [...TABS.filter((t) => !t.more), PLUS];
   const moreTabs = TABS.filter((t) => t.more);
 
-  // La page affichée vient de l'adresse (bouton Retour, liens partageables).
+  // The displayed page comes from the URL (Back button, shareable links).
   const loc = useLocation();
   const route = parsePath(loc.path);
   const tab: Tab = route.tab === 'plus' || TABS.some((t) => t.id === route.tab) ? route.tab : 'home';
@@ -333,16 +333,16 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
     if (!route.known || tab !== route.tab) navigate(PATHS[tab], { replace: true });
   }, [route.known, route.tab, tab]);
 
-  // Enfant retenu pour le rechargement de la page.
+  // Selected child, remembered across page reloads.
   useEffect(() => {
     try {
       sessionStorage.setItem(UI_KEY, JSON.stringify({ student: student?.id }));
     } catch {
-      /* ignoré */
+      /* ignored */
     }
   }, [student]);
 
-  // Session expirée côté EcoleDirecte : retour à l'écran de connexion avec un message.
+  // Session expired on EcoleDirecte's side: back to the login screen with a message.
   useEffect(() => {
     client.onExpired = () => onLogout('La session EcoleDirecte a expiré. Veuillez vous reconnecter.');
     return () => {
@@ -350,7 +350,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
     };
   }, [client, onLogout]);
   const [refreshKey, setRefreshKey] = useState(0);
-  // Bandeau « hors ligne » quand les données viennent de l'appareil.
+  // "Offline" banner when data comes from the device.
   const [offlineSince, setOfflineSince] = useState<number>();
   useEffect(() => {
     client.onOffline = (t) => setOfflineSince((cur) => (cur ? Math.min(cur, t) : t));
@@ -377,7 +377,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
     setRefreshKey((k) => k + 1);
   };
 
-  // Recherche globale (⌘K / Ctrl+K), aide (?) et raccourcis « G puis lettre ».
+  // Global search (⌘K / Ctrl+K), help (?) and "G then letter" shortcuts.
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
   useEffect(() => {
@@ -414,7 +414,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [TABS.length]);
 
-  // Notifications (nouveaux messages, notes, devoirs), sans serveur.
+  // Notifications (new messages, grades, homework), serverless.
   const toast = useToast();
   const [notify, setNotify] = useState(notifyEnabled);
   useNotifications(client, notify, (al) => toast({ text: `${al.title} · ${al.body}`, action: { label: 'Voir', run: () => navigate(al.url) } }));
@@ -457,7 +457,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
 
   return (
     <div className={`shell ${tab === 'messages' ? 'mail-mode' : ''}`}>
-      {/* Barre latérale (ordinateur) */}
+      {/* Sidebar (desktop) */}
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">
@@ -561,7 +561,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
       {palette && <Palette client={client} student={student} tabs={TABS} onClose={() => setPalette(false)} />}
       {help && <ShortcutsHelp onClose={() => setHelp(false)} />}
 
-      {/* Barre d'onglets (mobile) */}
+      {/* Tab bar (mobile) */}
       <nav className="tabbar glass" aria-label="Navigation principale">
         {mobileTabs.map((t) => {
           const on = tab === t.id || (t.id === 'plus' && moreTabs.some((m) => m.id === tab));
@@ -577,7 +577,7 @@ function Shell({ client, onLogout }: { client: EDClient; onLogout: (message?: st
   );
 }
 
-/** « Plus » (mobile) : les rubriques qui ne tiennent pas dans la barre d'onglets. */
+/** "Plus" (More, mobile): the sections that don't fit in the tab bar. */
 function PlusView({
   tabs,
   go,

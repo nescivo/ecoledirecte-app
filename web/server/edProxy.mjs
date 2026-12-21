@@ -1,6 +1,6 @@
-// Proxy minimal vers l'API EcoleDirecte.
-// Nécessaire car le navigateur ne peut pas appeler api.ecoledirecte.com directement (CORS).
-// Il est sans état : il ne stocke ni ne journalise aucun identifiant, token ou contenu.
+// Minimal proxy to the EcoleDirecte API.
+// Needed because the browser cannot call api.ecoledirecte.com directly (CORS).
+// It is stateless: it never stores or logs any credential, token or content.
 
 import { checkOrigin, checkRoute, isLoginPath, rateLimiter } from './guard.mjs';
 
@@ -11,7 +11,7 @@ const USER_AGENT =
 
 const MAX_BODY = 64 * 1024;
 const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS || '';
-// Derrière un proxy (Codespaces, hébergeur), l'adresse du client est dans X-Forwarded-For.
+// Behind a proxy (Codespaces, hosting provider), the client address is in X-Forwarded-For.
 const TRUST_PROXY = process.env.TRUST_PROXY !== '0';
 
 function readBody(req) {
@@ -36,7 +36,7 @@ function sendJson(res, status, obj, extraHeaders = {}) {
   return true;
 }
 
-/** Middleware compatible Connect (Vite) et http natif. */
+/** Middleware compatible with Connect (Vite) and native http. */
 export function edProxy() {
   const limited = rateLimiter();
   return async function handler(req, res, next) {
@@ -44,7 +44,7 @@ export function edProxy() {
     if (!url.pathname.startsWith('/api/ed/')) return next ? next() : false;
     const path = url.pathname.slice('/api/ed/'.length);
 
-    // Contrôles : origine, débit, chemin autorisé.
+    // Checks: origin, rate, allowed path.
     const get = (name) => {
       const v = req.headers[name];
       return Array.isArray(v) ? v[0] : v;
@@ -57,7 +57,7 @@ export function edProxy() {
     if (limited(ip, isLoginPath(path))) return sendJson(res, 429, { code: 429, message: 'Trop de requêtes. Veuillez patienter une minute.' }, { 'Retry-After': '60' });
 
     try {
-      // 1) Récupération du cookie GTK, obligatoire avant le login.
+      // 1) Fetch the GTK cookie, required before login.
       if (url.pathname === '/api/ed/gtk' && req.method === 'GET') {
         const r = await fetch(`${ED_BASE}/login.awp?gtk=1&v=${ED_VERSION}`, {
           headers: { 'User-Agent': USER_AGENT },
@@ -65,12 +65,12 @@ export function edProxy() {
         const cookies = r.headers.getSetCookie?.() ?? [];
         const pairs = cookies.map((c) => c.split(';')[0]);
         const gtk = pairs.find((p) => p.startsWith('GTK='))?.slice(4) ?? '';
-        // Diagnostic (noms des cookies seulement, jamais leurs valeurs)
-        console.log(`[ed] gtk: HTTP ${r.status}, ${pairs.length} cookie(s) reçu(s), GTK ${gtk ? 'OK' : 'ABSENT'}`);
+        // Diagnostics (cookie names only, never their values)
+        console.log(`[ed] gtk: HTTP ${r.status}, ${pairs.length} cookie(s) received, GTK ${gtk ? 'OK' : 'MISSING'}`);
         return sendJson(res, 200, { gtk, cookie: pairs.join('; ') });
       }
 
-      // 2) Relais générique des appels API.
+      // 2) Generic relay of API calls.
       if (req.method !== 'POST') return sendJson(res, 405, { code: 405, message: 'Method not allowed' });
       const qs = new URLSearchParams(url.search);
       const bad = checkRoute(path, qs);
@@ -95,12 +95,12 @@ export function edProxy() {
       const r = await fetch(`${ED_BASE}/${path}?${qs}`, { method: 'POST', headers, body });
       const buf = Buffer.from(await r.arrayBuffer());
       const upstreamType = r.headers.get('content-type') || '';
-      // Les fichiers (bulletins, pièces jointes…) sont relayés tels quels ; le reste est du JSON.
+      // Files (report cards, attachments…) are relayed as is; everything else is JSON.
       const isFile = path === 'telechargement.awp' && !upstreamType.includes('json');
-      // Diagnostic : chemin, code EcoleDirecte et présence des en-têtes (jamais de valeurs ni de contenu)
+      // Diagnostics: path, EcoleDirecte code and which headers are present (never values or content)
       let code = isFile ? 'fichier' : '?';
       if (!isFile) try { code = JSON.parse(buf.toString('utf8')).code; } catch {}
-      console.log(`[ed] ${path} -> HTTP ${r.status}, code ${code} (X-Gtk ${gtk ? 'oui' : 'non'}, Cookie ${cookie ? 'oui' : 'non'}, X-Token ${token ? 'oui' : 'non'}, 2FA-Token ${twofa ? 'oui' : 'non'}, ${(r.headers.getSetCookie?.() ?? []).length} cookie(s) reçu(s))`);
+      console.log(`[ed] ${path} -> HTTP ${r.status}, code ${code} (X-Gtk ${gtk ? 'yes' : 'no'}, Cookie ${cookie ? 'yes' : 'no'}, X-Token ${token ? 'yes' : 'no'}, 2FA-Token ${twofa ? 'yes' : 'no'}, ${(r.headers.getSetCookie?.() ?? []).length} cookie(s) received)`);
       const out = { 'Content-Type': isFile ? upstreamType || 'application/octet-stream' : 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
       const newToken = r.headers.get('x-token');
       if (newToken) out['X-Token'] = newToken;

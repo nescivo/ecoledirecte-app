@@ -38,7 +38,7 @@ function DevoirsView({ client, eleve }: { client: EDClient; eleve: Student }) {
   const { data, error, loading, toggle, pending } = useDevoirs(client, eleve.id);
   const [details, setDetails] = useState<Record<string, DevoirsJour | { error: string }>>({});
   const [filter, setFilterRaw] = useState<Filter>('todo');
-  // Les devoirs cochés pendant la visite restent visibles (barrés) jusqu'au changement de filtre.
+  // Homework checked during the visit stays visible (struck through) until the filter changes.
   const [touched, setTouched] = useState<Set<number>>(() => new Set());
   const setFilter = (f: Filter) => {
     setTouched(new Set());
@@ -50,7 +50,7 @@ function DevoirsView({ client, eleve }: { client: EDClient; eleve: Student }) {
     .filter((d) => d >= today)
     .sort();
 
-  // Les consignes sont chargées automatiquement, jour par jour (les appels sont mis en file d'attente).
+  // Instructions are loaded automatically, day by day (calls are queued).
   useEffect(() => {
     if (!data) return;
     let alive = true;
@@ -187,7 +187,7 @@ function DevoirsView({ client, eleve }: { client: EDClient; eleve: Student }) {
 }
 
 // ---------------------------------------------------------------------------
-// Contenu des séances (ce qui a été fait en classe), semaine par semaine
+// Lesson content (what was done in class), week by week
 // ---------------------------------------------------------------------------
 
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);

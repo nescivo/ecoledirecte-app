@@ -1,10 +1,10 @@
-// Proxy EcoleDirecte pour Cloudflare Pages (Pages Functions).
-// Même rôle que server/edProxy.mjs : le navigateur ne peut pas appeler api.ecoledirecte.com (CORS).
-// Sans état : il ne stocke ni ne journalise aucun identifiant, jeton ou contenu.
+// EcoleDirecte proxy for Cloudflare Pages (Pages Functions).
+// Same role as server/edProxy.mjs: the browser cannot call api.ecoledirecte.com (CORS).
+// Stateless: it never stores or logs any credential, token or content.
 
 import { checkOrigin, checkRoute, isLoginPath, rateLimiter } from '../../../server/guard.mjs';
 
-// Limiteur propre à chaque instance : compléter par une règle « Rate limiting » dans Cloudflare (voir README).
+// Per-instance limiter: add a Cloudflare "Rate limiting" rule on top of it (see README).
 const limited = rateLimiter();
 
 const USER_AGENT =
@@ -24,7 +24,7 @@ export async function onRequest({ request, env }) {
   if (!url.pathname.startsWith('/api/ed/')) return json(404, { code: 404, message: 'Introuvable' });
   const path = url.pathname.slice('/api/ed/'.length);
 
-  // Contrôles : origine, débit, chemin autorisé.
+  // Checks: origin, rate, allowed path.
   const refused = checkOrigin((n) => request.headers.get(n), url.origin, env.ALLOWED_ORIGINS || '');
   if (refused) return json(403, { code: 403, message: refused });
   if (limited(request.headers.get('cf-connecting-ip') || '', isLoginPath(path))) {
@@ -32,7 +32,7 @@ export async function onRequest({ request, env }) {
   }
 
   try {
-    // 1) Cookie GTK, obligatoire avant le login.
+    // 1) GTK cookie, required before login.
     if (path === 'gtk' && request.method === 'GET') {
       const r = await fetch(`${ED_BASE}/login.awp?gtk=1&v=${ED_VERSION}`, { headers: { 'User-Agent': USER_AGENT } });
       const pairs = (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]);
@@ -40,7 +40,7 @@ export async function onRequest({ request, env }) {
       return json(200, { gtk, cookie: pairs.join('; ') });
     }
 
-    // 2) Relais des appels API.
+    // 2) Relay API calls.
     if (request.method !== 'POST') return json(405, { code: 405, message: 'Method not allowed' });
     const qs = new URLSearchParams(url.search);
     const bad = checkRoute(path, qs);
@@ -63,7 +63,7 @@ export async function onRequest({ request, env }) {
 
     const r = await fetch(`${ED_BASE}/${path}?${qs}`, { method: 'POST', headers, body });
     const upstreamType = r.headers.get('content-type') || '';
-    // Les fichiers (bulletins, pièces jointes…) sont relayés tels quels ; le reste est du JSON.
+    // Files (report cards, attachments…) are relayed as is; everything else is JSON.
     const isFile = path === 'telechargement.awp' && !upstreamType.includes('json');
     const out = { 'Content-Type': isFile ? upstreamType || 'application/octet-stream' : 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
     const newToken = r.headers.get('x-token');

@@ -13,7 +13,7 @@ const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), 
 const minutes = (s: string) => Number(s.slice(11, 13)) * 60 + Number(s.slice(14, 16));
 const HOUR_PX = 68;
 
-/** Numéro de semaine ISO (celui d'Outlook / des agendas pro en France). */
+/** ISO week number (the one used by Outlook / work calendars in France). */
 export function weekNumber(d: Date) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
@@ -21,7 +21,7 @@ export function weekNumber(d: Date) {
   return Math.ceil(((+t - +y) / 86_400_000 + 1) / 7);
 }
 
-/** Mini-calendrier mensuel (comme le volet gauche d'Outlook) : un clic choisit la semaine. */
+/** Monthly mini calendar (like Outlook's left pane): a click selects the week. */
 export function MiniCalendar({ selectedMonday, today, onPick }: { selectedMonday: Date; today: Date; onPick: (d: Date) => void }) {
   const [month, setMonth] = useState(() => new Date(selectedMonday.getFullYear(), selectedMonday.getMonth(), 1));
   const start = mondayOf(month);
@@ -110,7 +110,7 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
     parJour.set(day, [...(parJour.get(day) ?? []), c]);
   }
   for (const list of parJour.values()) list.sort((a, b) => a.start_date.localeCompare(b.start_date));
-  // Samedi affiché seulement s'il y a cours ; dimanche jamais.
+  // Saturday shown only if there are lessons; Sunday never.
   const days = Array.from({ length: 6 }, (_, i) => addDays(monday, i)).filter((d, i) => i < 5 || parJour.has(isoDay(d)));
 
   const moveWeek = (n: number, selectLast = false) => {
@@ -122,7 +122,7 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
     setMonday(mondayOf(today));
     setSelected(isoDay(today));
   };
-  /** Jour précédent / suivant (mobile), en changeant de semaine si besoin. */
+  /** Previous / next day (mobile), switching weeks if needed. */
   const stepDay = (dir: 1 | -1) => {
     const keys = days.map(isoDay);
     const i = keys.indexOf(selected) + dir;
@@ -131,7 +131,7 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
     else setSelected(keys[i]);
   };
 
-  // Balayage horizontal sur mobile.
+  // Horizontal swipe on mobile.
   const touch = useRef<{ x: number; y: number } | null>(null);
   const onTouchStart = (e: React.TouchEvent) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY });
   const onTouchEnd = (e: React.TouchEvent) => {
@@ -142,7 +142,7 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) stepDay(dx < 0 ? 1 : -1);
   };
 
-  // Export .ics : quatre semaines à partir de la semaine affichée, avec les contrôles prévus.
+  // .ics export: four weeks from the displayed week, including scheduled tests.
   const [exporting, setExporting] = useState(false);
   const toast = useToast();
   const exportIcs = async () => {
@@ -207,7 +207,7 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
         </button>
       </div>
 
-      {/* Mobile : bandeau des jours + journée */}
+      {/* Mobile: day strip + single day */}
       <div className="only-mobile-block">
         <div className="day-strip" role="tablist" aria-label="Jour">
           {days.map((d) => {
@@ -236,7 +236,7 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
         </div>
       </div>
 
-      {/* Ordinateur : vraie vue semaine */}
+      {/* Desktop: real week view */}
       <div className="only-desktop-block">
         {loading ? <Skeleton rows={8} /> : error ? <ErrorBox message={error} /> : <WeekGrid days={days} parJour={parJour} now={now} />}
       </div>
@@ -244,7 +244,7 @@ export default function EdtView({ client, eleve }: { client: EDClient; eleve: St
   );
 }
 
-// ---------- Vue jour (mobile) ----------
+// ---------- Day view (mobile) ----------
 
 function DayTimeline({ courses, now }: { courses: Cours[]; now: Date }) {
   if (!courses.length) return <Empty icon="calendar" title="Aucun cours ce jour-là" text="Aucun cours n’est prévu ce jour-là." />;
@@ -315,7 +315,7 @@ function CourseCard({ c, live, now, compact }: { c: Cours; live?: boolean; now: 
   );
 }
 
-// ---------- Vue semaine (ordinateur) ----------
+// ---------- Week view (desktop) ----------
 
 function WeekGrid({ days, parJour, now }: { days: Date[]; parJour: Map<string, Cours[]>; now: Date }) {
   const all = [...parJour.values()].flat();

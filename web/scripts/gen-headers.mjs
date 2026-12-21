@@ -1,9 +1,9 @@
-// Génère public/_headers (Cloudflare Pages) à partir de server/headers.mjs, pour garder une seule source.
+// Generates public/_headers (Cloudflare Pages) from server/headers.mjs, to keep a single source of truth.
 import { writeFileSync } from 'node:fs';
 import { SECURITY_HEADERS } from '../server/headers.mjs';
 
 const lines = [
-  '# En-têtes de sécurité (Cloudflare Pages). Généré depuis server/headers.mjs : npm run headers',
+  '# Security headers (Cloudflare Pages). Generated from server/headers.mjs: npm run headers',
   '/*',
   ...Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`),
   '',

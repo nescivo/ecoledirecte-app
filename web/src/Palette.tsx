@@ -3,8 +3,8 @@ import type { EDClient, Student } from './api/ed';
 import { navigate, pathOf, type Tab } from './router';
 import { Icon, shortDate, type IconName } from './ui';
 
-// Recherche globale (⌘K / Ctrl+K) : rubriques, messages, devoirs, notes et documents,
-// à partir des données déjà chargées ou mises en cache. Rien n'est envoyé ailleurs qu'à EcoleDirecte.
+// Global search (⌘K / Ctrl+K): sections, messages, homework, grades and documents,
+// from data already loaded or cached. Nothing is sent anywhere except EcoleDirecte.
 
 export const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -44,7 +44,7 @@ export function Palette({
     return () => (prev as HTMLElement | null)?.focus?.();
   }, []);
 
-  // Données (en parallèle, chacune facultative).
+  // Data (in parallel, each one optional).
   useEffect(() => {
     let alive = true;
     const sid = student?.id;
@@ -155,7 +155,7 @@ export function Palette({
       e.stopPropagation();
       onClose();
     } else if (e.key === 'Tab') {
-      // Le focus reste dans la recherche.
+      // Focus stays in the search field.
       e.preventDefault();
     }
   };

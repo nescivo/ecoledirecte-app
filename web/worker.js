@@ -1,6 +1,6 @@
-// Point d'entrée Cloudflare Workers (écran « Workers » de Cloudflare, `npx wrangler deploy`).
-// Les fichiers du site (dist/) sont servis par Cloudflare ; seul /api/ed/* passe par ce code,
-// qui réutilise le relais EcoleDirecte de functions/ (le même que sur Cloudflare Pages).
+// Cloudflare Workers entry point (Cloudflare's "Workers" screen, `npx wrangler deploy`).
+// The site files (dist/) are served by Cloudflare; only /api/ed/* goes through this code,
+// which reuses the EcoleDirecte relay from functions/ (the same one as on Cloudflare Pages).
 
 import { onRequest } from './functions/api/ed/[[path]].js';
 

@@ -1,10 +1,10 @@
-// En-têtes de sécurité du site (repris dans public/_headers pour Cloudflare Pages).
+// Site security headers (copied into public/_headers for Cloudflare Pages).
 export const CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  // Styles : feuille du site + mise en forme des messages EcoleDirecte (attributs style).
+  // Styles: the site stylesheet + formatting of EcoleDirecte messages (style attributes).
   "style-src 'self' 'unsafe-inline'",
-  // Images des messages et couvertures des manuels (hébergées ailleurs), fichiers téléchargés.
+  // Message images and textbook covers (hosted elsewhere), downloaded files.
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "connect-src 'self'",

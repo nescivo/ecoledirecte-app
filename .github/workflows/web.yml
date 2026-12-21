@@ -1,7 +1,7 @@
-name: Site web
+name: Web app
 
-# Lancement manuel seulement (onglet Actions → « Site web » → Run workflow) : les minutes GitHub
-# Actions du dépôt privé sont facturées. Pour réactiver les lancements automatiques, remettre :
+# Manual runs only (Actions tab → "Web app" → Run workflow): GitHub Actions minutes are billed
+# for private repositories. To re-enable automatic runs, add back:
 #   push: { branches: [main], paths: ['web/**', '.github/workflows/web.yml'] }
 #   pull_request: { paths: ['web/**', '.github/workflows/web.yml'] }
 on:
@@ -25,15 +25,15 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - name: En-têtes de sécurité à jour
+      - name: Security headers up to date
         run: |
           npm run headers
           git diff --exit-code -- public/_headers
-      - name: Tests unitaires
+      - name: Unit tests
         run: npm test
-      - name: Compilation
+      - name: Build
         run: npm run build
-      - name: Navigateur de test
+      - name: Test browser
         run: npx playwright install --with-deps chromium
-      - name: Tests de bout en bout et accessibilité
+      - name: End-to-end and accessibility tests
         run: npm run test:e2e

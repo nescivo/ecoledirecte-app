@@ -1,6 +1,6 @@
-// Données gardées sur l'appareil quand « Rester connecté » est coché : le site s'ouvre et reste
-// consultable sans réseau. Rien n'est gardé sinon ; tout est effacé à la déconnexion.
-// Le mot de passe n'est jamais enregistré, seulement les jetons de session et les données affichées.
+// Data kept on the device when "Stay signed in" is checked: the site opens and stays
+// usable without a network. Nothing is kept otherwise; everything is cleared on logout.
+// The password is never saved, only the session tokens and the displayed data.
 
 const REMEMBER_KEY = 'ed-remember';
 const DB_NAME = 'mon-ecole';
@@ -19,11 +19,11 @@ export function setRemember(on: boolean) {
     if (on) localStorage.setItem(REMEMBER_KEY, '1');
     else localStorage.removeItem(REMEMBER_KEY);
   } catch {
-    /* stockage indisponible */
+    /* storage unavailable */
   }
 }
 
-/** Stockage de la session : l'appareil si « Rester connecté », sinon l'onglet seulement. */
+/** Session storage: the device if "Stay signed in", otherwise the tab only. */
 export function sessionStore(): Storage | undefined {
   try {
     return rememberEnabled() ? localStorage : sessionStorage;
@@ -60,7 +60,7 @@ function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<
 }
 
 export interface Saved<T> {
-  /** Date d'enregistrement (ms). */
+  /** Time it was saved (ms). */
   t: number;
   v: T;
 }
@@ -71,7 +71,7 @@ export const offline = {
     try {
       await tx('readwrite', (s) => s.put({ t: Date.now(), v } satisfies Saved<T>, key));
     } catch {
-      /* quota ou mode privé : sans conséquence */
+      /* quota or private mode: harmless */
     }
   },
   async get<T>(key: string): Promise<Saved<T> | undefined> {
@@ -86,12 +86,12 @@ export const offline = {
     try {
       await tx('readwrite', (s) => s.clear());
     } catch {
-      /* ignoré */
+      /* ignored */
     }
   },
 };
 
-/** Erreur due au réseau (hors ligne, EcoleDirecte ou le proxy injoignable), et non à la session ou aux données. */
+/** Error caused by the network (offline, EcoleDirecte or the proxy unreachable), not by the session or the data. */
 export function isNetworkError(e: unknown): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
   if (e instanceof TypeError) return true;
